@@ -50,6 +50,11 @@ test('responsive navigation, screenshots and accessibility',async({page})=>{
     await page.goto('/');
     await expect(page.locator('h1')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const expected=width<=590?'/media/hero-mobile.webp':'/media/hero.webp';
+    await expect.poll(()=>page.locator('.hero-images img').evaluate(element=>{
+      const img=element as HTMLImageElement;
+      return img.currentSrc && img.naturalWidth ? new URL(img.currentSrc).searchParams.get('url') : null;
+    })).toBe(expected);
   }
   for(const [name,path,width] of [
     ['home-desktop','/',1440],['home-mobile','/',390],['service-desktop','/uslugi/ftl',1440],
@@ -59,6 +64,8 @@ test('responsive navigation, screenshots and accessibility',async({page})=>{
     await page.goto(path);
     await page.evaluate(async()=>{ await document.fonts.ready; for(const img of document.images) img.loading='eager'; });
     await page.waitForLoadState('networkidle');
+    const failedImages=await page.evaluate(()=>[...document.images].filter(img=>!img.complete || !img.naturalWidth).map(img=>img.currentSrc));
+    expect(failedImages,name).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.addScriptTag({content:axe.source});
     const violations=await page.evaluate(async()=>{

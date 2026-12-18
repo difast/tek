@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 import Link from 'next/link';
 import { Action, Callout, Geography, PhotoFrame, Process, SectionHead, TextLink } from '@/components/site';
 import { LeadForm } from '@/components/lead-form';
@@ -7,12 +7,18 @@ import { seo } from '@/lib/seo';
 
 export const metadata=seo('Автомобильные грузоперевозки по России','Фортрейс организует междугородние автомобильные грузоперевозки для бизнеса по России. Подбор транспорта от 1,5 до 20 тонн. Индивидуальный расчёт стоимости.','/');
 
+const { props: heroDesktop }=getImageProps({src:'/media/hero.webp',alt:'',fill:true,sizes:'100vw',fetchPriority:'high',loading:'eager'});
+const { props: heroMobile }=getImageProps({src:'/media/hero-mobile.webp',alt:'',fill:true,sizes:'100vw'});
+
 export default function Home() {
   const services=publishedServices();
   const [first,...more]=services.slice(0,6);
   return <>
     <section className="home-hero">
-      <div className="hero-images"><Image className="hero-desktop" src="/media/hero.webp" alt="" fill sizes="100vw" fetchPriority="high"/><Image className="hero-mobile" src="/media/hero-mobile.webp" alt="" fill sizes="100vw"/></div>
+      <picture className="hero-images">
+        <source media="(max-width: 590px)" srcSet={heroMobile.srcSet} sizes={heroMobile.sizes}/>
+        <img {...heroDesktop}/>
+      </picture>
       <div className="hero-overlay"/>
       <div className="wrap hero-inner">
         <div className="hero-copy">
