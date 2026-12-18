@@ -1,0 +1,175 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import axe from 'axe-core';
+import { industries, publishedServices } from '../src/lib/content';
+import { articles, sections } from '../src/lib/sections';
+
+const paths=['/','/uslugi','/otrasli',...Object.keys(sections).map(s=>'/'+s),
+  ...publishedServices().map(s=>'/uslugi/'+s.slug),...industries.map(i=>'/otrasli/'+i.slug),...articles.map(a=>'/press-center/'+a.slug)];
+const origin='http://127.0.0.1:3101';
+
+test('all pre-rendered pages return one H1 and unique metadata',async({request})=>{
+  const titles=new Set<string>();
+  const descriptions=new Set<string>();
+  for(const path of paths){
+    const result=await request.get(path);
+    expect(result.status(),path).toBe(200);
+    const html=await result.text();
+    expect(html.match(/<h1(?:\s|>)/g),path).toHaveLength(1);
+    const title=html.match(/<title>(.*?)<\/title>/)?.[1];
+    const description=html.match(/<meta name="description" content="([^"]*)"/)?.[1];
+    expect(title,path).toBeTruthy();
+    expect(description,path).toBeTruthy();
+    expect(titles.has(title!),path).toBeFalsy();
+    expect(descriptions.has(description!),path).toBeFalsy();
+    titles.add(title!);descriptions.add(description!);
+    expect(html,path).not.toMatch(/\bИнтегро\b/);
+  }
+  const robots=await request.get('/robots.txt');
+  const result=await request.get('/sitemap.xml');
+  if(process.env.FORTRACE_TEST_INDEXABLE==='true') {
+    expect(await robots.text()).toContain('Sitemap: https://fortrace.example.test/sitemap.xml');
+    expect(await result.text()).toContain('https://fortrace.example.test/uslugi/ftl');
+    expect(await result.text()).not.toContain('/spasibo');
+    expect(await result.text()).not.toContain('/privacy');
+    expect(await (await request.get('/uslugi/ftl')).text()).toContain('<link rel="canonical" href="https://fortrace.example.test/uslugi/ftl"');
+  } else {
+    expect(await robots.text()).toContain('Disallow: /');
+    expect(await result.text()).not.toContain('<loc>');
+  }
+  expect((await request.get('/never-a-real-page')).status()).toBe(404);
+  expect((await request.get('/uslugi/refrizheratornye-perevozki')).status()).toBe(process.env.FORTRACE_TEST_ALL_SERVICES==='true'?200:404);
+});
+
+test('responsive navigation, screenshots and accessibility',async({page})=>{
+  for(const width of [360,390,768,1024,1440]){
+    await page.setViewportSize({width,height:930});
+    await page.goto('/');
+    await expect(page.locator('h1')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  for(const [name,path,width] of [
+    ['home-desktop','/',1440],['home-mobile','/',390],['service-desktop','/uslugi/ftl',1440],
+    ['quote-mobile','/raschet',390],['geography-desktop','/geografiya',1440],
+  ] as const){
+    await page.setViewportSize({width,height:930});
+    await page.goto(path);
+    await page.evaluate(async()=>{ await document.fonts.ready; for(const img of document.images) img.loading='eager'; });
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.addScriptTag({content:axe.source});
+    const violations=await page.evaluate(async()=>{
+      // @ts-expect-error Axe is injected into the browser above.
+      const result=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});
+      return result.violations.map(({id,nodes}:{id:string;nodes:{target:string[]}[]})=>({id,targets:nodes.map(n=>n.target)}));
+    });
+    expect(violations,name).toEqual([]);
+    if(process.env.FORTRACE_CAPTURE==='true') await page.screenshot({path:`docs/screenshots/${name}.jpg`,type:'jpeg',quality:84,fullPage:true,animations:'disabled'});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  await page.locator('.mobile-menu summary').click();
+  await page.getByRole('navigation',{name:'Мобильная навигация'}).getByRole('link',{name:'Перевозчикам'}).click();
+  await expect(page).toHaveURL(/perevozchikam/);
+  await expect(page.locator('.mobile-menu')).not.toHaveAttribute('open','');
+  await page.getByRole('link',{name:'Стать партнёром'}).click();
+  await expect(page.getByRole('heading',{name:'Заявка перевозчика'})).toBeVisible();
+});
+
+function payload(){
+  return {kind:'quote',format:'compact',origin:'Волгоград',destination:'Москва',phone:'+7 999 123-45-67',
+    source:'/',website:'',consent:'yes',submissionId:randomUUID()};
+}
+const headers={origin,'x-test-client-ip':'192.0.2.15'};
+
+test('quote form stores the request, redirects and sends an SMTP notification',async({page})=>{
+  await page.goto('/');
+  const form=page.locator('#quote-form');
+  await form.getByLabel('Город отправления').fill('Волгоград');
+  await form.getByLabel('Город назначения').fill('Москва');
+  await form.getByLabel('Телефон').fill('+7 999 123-45-67');
+  await form.getByRole('checkbox').check();
+  await form.getByRole('button',{name:'Отправить запрос'}).click();
+  await expect(page).toHaveURL(/\/spasibo$/);
+  await expect(page.getByRole('heading',{name:'Заявка принята'})).toBeVisible();
+  const {root}=JSON.parse(readFileSync('test-results/runtime.json','utf8'));
+  await expect.poll(()=>{
+    try { return readFileSync(join(root,'last-mail.eml'),'utf8'); }
+    catch { return ''; }
+  }).toContain('To: ops@example.test');
+  const db=new DatabaseSync(join(root,'leads.sqlite'),{readOnly:true});
+  const row=db.prepare('SELECT payload FROM leads ORDER BY created DESC LIMIT 1').get();
+  db.close();
+  expect(JSON.parse(String(row?.payload))).toMatchObject({kind:'quote',values:{origin:'Волгоград',destination:'Москва'}});
+});
+
+test('server rejects malformed, foreign, oversized, spam and rate-limited requests',async({request})=>{
+  expect((await request.post('/api/leads',{headers:{origin:'https://elsewhere.example'},data:payload()})).status()).toBe(403);
+  expect((await request.post('/api/leads',{headers,data:{...payload(),website:'spam'}})).status()).toBe(422);
+  expect((await request.post('/api/leads',{headers,data:{...payload(),consent:'no'}})).status()).toBe(422);
+  expect((await request.post('/api/leads',{headers,data:{...payload(),phone:'invalid'}})).status()).toBe(422);
+  expect((await request.post('/api/leads',{headers:{...headers,'content-type':'application/json'},data:Buffer.from('{')})).status()).toBe(400);
+  expect((await request.post('/api/leads',{headers,data:{...payload(),comment:'x'.repeat(17000)}})).status()).toBe(413);
+  const body=payload();
+  expect((await request.post('/api/leads',{headers,data:body})).status()).toBe(201);
+  expect((await request.post('/api/leads',{headers,data:body})).status()).toBe(201);
+  expect((await request.post('/api/leads',{headers,data:{...body,destination:'Казань'}})).status()).toBe(409);
+  expect((await request.post('/api/leads',{headers,data:payload()})).status()).toBe(201);
+  const rejected=await request.post('/api/leads',{headers,data:payload()});
+  expect(rejected.status()).toBe(429);
+  expect(rejected.headers()['retry-after']).toBe('900');
+});
+
+test('commercial, carrier and full quote accept distinct validated payloads',async({request})=>{
+  const identity={company:'Тестовая организация',name:'Контактное лицо',phone:'+7 999 123-45-67',email:'qa@example.test'};
+  const full={...payload(),...identity,format:'full',cargo:'Палеты',weight:'800',volume:'2.5',date:'2027-01-15',vehicle:'Фургон'};
+  const carrier={...payload(),...identity,kind:'carrier',format:'full',source:'/perevozchikam',payload:'3',fleet:'2',inn:'7707083893',region:'Волгоградская область',vehicle:'Фургон',lanes:'Юг — Центр'};
+  const client={origin,'x-test-client-ip':'192.0.2.20'};
+  expect((await request.post('/api/leads',{headers:client,data:full})).status()).toBe(201);
+  expect((await request.post('/api/leads',{headers:client,data:{...full,submissionId:randomUUID(),kind:'commercial',source:'/zakazchikam'}})).status()).toBe(201);
+  expect((await request.post('/api/leads',{headers:client,data:carrier})).status()).toBe(201);
+  for(const invalid of [{inn:'1234567890'},{fleet:'0.2'},{payload:'0'}]){
+    expect((await request.post('/api/leads',{headers:client,data:{...carrier,...invalid,submissionId:randomUUID()}})).status()).toBe(422);
+  }
+});
+
+test('analytics requires permission and captures an attributed conversion',async({page})=>{
+  test.skip(process.env.FORTRACE_TEST_ANALYTICS!=='true','Requires a build with a fixture counter');
+  let loaded=0;
+  await page.route('https://mc.yandex.ru/metrika/tag.js',async route=>{
+    loaded+=1;
+    await route.fulfill({contentType:'application/javascript',body:'/* isolated analytics service fixture */'});
+  });
+  await page.goto('/?utm_source=qa&utm_campaign=corporate');
+  await expect(page.getByRole('button',{name:'Разрешить'})).toBeVisible();
+  expect(loaded).toBe(0);
+  await page.getByRole('button',{name:'Отклонить'}).click();
+  expect(loaded).toBe(0);
+  await page.getByRole('button',{name:'Управление настройками cookie'}).click();
+  await page.getByRole('button',{name:'Разрешить'}).click();
+  await expect.poll(()=>loaded).toBe(1);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('fortrace-campaign') || '{}')))
+    .toMatchObject({utm_source:'qa',utm_campaign:'corporate'});
+  const form=page.locator('#quote-form');
+  await form.getByLabel('Город отправления').fill('Москва');
+  await form.getByLabel('Город назначения').fill('Казань');
+  await form.getByLabel('Телефон').fill('+7 999 123-45-67');
+  await form.getByRole('checkbox').check();
+  const data=page.waitForRequest(request=>request.url().endsWith('/api/leads'));
+  const event=page.evaluate(()=>new Promise<string[]>(resolve=>{
+    const layer=window.dataLayer;
+    if(!layer){resolve([]);return;}
+    const push=layer.push.bind(layer);
+    layer.push=(...items)=>{
+      const size=push(...items);
+      if(items.some(item=>item.event==='form_success')) resolve(layer.map(item=>String(item.event)));
+      return size;
+    };
+  }));
+  await form.getByRole('button',{name:'Отправить запрос'}).click();
+  expect((await data).postDataJSON().attribution).toMatchObject({utm_source:'qa',utm_campaign:'corporate'});
+  expect(await event).toEqual(['form_start','quote_submit','form_success']);
+});

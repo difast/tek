@@ -1,0 +1,34 @@
+{
+  "dependencies": {
+    "@fontsource-variable/golos-text": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "next": "^16.5.3",
+    "nodemailer": "^10.6.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "smtp-server": "^3.22.0",
+    "typescript": "^7.1.2"
+  },
+  "name": "fortrace",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "notify:retry": "node --env-file-if-exists=.env scripts/retry-notifications.mjs"
+  },
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  }
+}
