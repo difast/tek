@@ -16,6 +16,15 @@ export const fields:Record<string,string>={
   conditions:'Особые условия',comment:'Комментарий к заявке',inn:'ИНН',region:'Регион',
   payload:'Грузоподъёмность, т',fleet:'Транспортных средств',lanes:'Рабочие направления',
 };
+const moscow={timeZone:'Europe/Moscow'};
+const displayDate=new Intl.DateTimeFormat('ru-RU',{...moscow,day:'2-digit',month:'2-digit',year:'numeric'});
+const displayTime=new Intl.DateTimeFormat('ru-RU',{...moscow,hour:'2-digit',minute:'2-digit'});
+export function crmTimestamp(value:string) {
+  const date=new Date(value);
+  return Number.isFinite(date.getTime())
+    ? {date:displayDate.format(date),time:displayTime.format(date)}
+    : {date:'—',time:''};
+}
 export function isCrmStatus(value:string):value is keyof typeof statuses {
   return Object.hasOwn(statuses,value);
 }

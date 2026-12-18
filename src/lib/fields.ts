@@ -1,7 +1,7 @@
 export const transportOptions = ['Не определён','Фургон','Тентованный','Рефрижератор','Изотермический'];
 export type LeadKind = 'quote' | 'commercial' | 'carrier';
 export type Format = 'compact' | 'full';
-type Field = {name:string; title:string; type?:string; required?:boolean; hint?:string; wide?:boolean};
+export type Field = {name:string; title:string; type?:string; required?:boolean; hint?:string; wide?:boolean};
 const identity:Field[] = [
   {name:'company',title:'Наименование организации или ИП',required:true},
   {name:'name',title:'Контактное лицо',required:true},
@@ -22,14 +22,29 @@ const details:Field[] = [
   {name:'conditions',title:'Особые условия перевозки',type:'textarea',wide:true},
 ];
 const comment:Field = {name:'comment',title:'Комментарий',type:'textarea',wide:true};
-export function getFields(kind:LeadKind, format:Format):Field[] {
+const carrierProfile:Field[] = [
+  identity[0],{name:'inn',title:'ИНН',required:true},{name:'region',title:'Регион',required:true},
+  ...identity.slice(1),
+];
+const carrierVehicles:Field[] = [
+  {name:'vehicle',title:'Тип транспорта',required:true},
+  {name:'payload',title:'Грузоподъёмность, т',type:'number',required:true},
+  {name:'fleet',title:'Количество транспортных средств',type:'number',required:true},
+  {name:'lanes',title:'Основные направления работы',required:true,wide:true},comment,
+];
+
+export function getFieldGroups(kind:LeadKind, format:Format) {
   if(kind==='carrier') return [
-    identity[0],{name:'inn',title:'ИНН',required:true},{name:'region',title:'Регион',required:true},
-    ...identity.slice(1),{name:'vehicle',title:'Тип транспорта',required:true},
-    {name:'payload',title:'Грузоподъёмность, т',type:'number',required:true},
-    {name:'fleet',title:'Количество транспортных средств',type:'number',required:true},
-    {name:'lanes',title:'Основные направления работы',required:true,wide:true},comment,
+    {title:'Перевозчик и контакты',fields:carrierProfile},
+    {title:'Транспорт и направления',fields:carrierVehicles},
   ];
-  if(format==='compact') return [...route,identity[2]];
-  return [...route,...details,...identity,comment];
+  if(format==='compact') return [{title:'',fields:[...route,identity[2]]}];
+  return [
+    {title:'Маршрут и груз',fields:[...route,...details]},
+    {title:'Контактные данные',fields:[...identity,comment]},
+  ];
+}
+
+export function getFields(kind:LeadKind, format:Format):Field[] {
+  return getFieldGroups(kind,format).flatMap(group=>group.fields);
 }

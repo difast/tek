@@ -2,12 +2,30 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { getFields, transportOptions, type Format, type LeadKind } from '@/lib/fields';
+import { getFieldGroups, transportOptions, type Field, type Format, type LeadKind } from '@/lib/fields';
+import { LeadDate } from './lead-date';
 import { attribution, track } from './analytics';
 
 type Props = {id?:string; kind?:LeadKind; format?:Format; source:string; title?:string};
 const goals = {quote:'quote_submit',commercial:'commercial_submit',carrier:'carrier_submit'};
 const buttons = {quote:'Отправить запрос',commercial:'Запросить предложение',carrier:'Отправить заявку'};
+
+const autoComplete:Record<string,string>={phone:'tel',email:'email',company:'organization',name:'name'};
+
+function LeadField({field,id}:{field:Field;id:string}) {
+  return <div className={field.wide?'field wide':'field'}>
+    <label htmlFor={id}>{field.title}{field.required && <span className="required-mark"> *</span>}</label>
+    {field.type==='select' ? <select id={id} name={field.name} defaultValue=""><option value="">Выберите тип</option>
+      {transportOptions.map(option=><option key={option}>{option}</option>)}
+    </select> : field.type==='textarea' ? <textarea id={id} name={field.name} rows={3} maxLength={1000}/> :
+      field.type==='date' ? <LeadDate id={id} name={field.name}/> :
+      <input id={id} name={field.name} type={field.type||'text'} required={field.required}
+        autoComplete={autoComplete[field.name]} inputMode={field.name==='inn'?'numeric':undefined}
+        min={field.type==='number'?(field.name==='fleet'?1:0.01):undefined}
+        step={field.type==='number'?(field.name==='fleet'?1:'any'):undefined}
+        maxLength={field.name==='phone'?32:180} placeholder={field.hint}/>}
+  </div>;
+}
 
 export function LeadForm({id='quote-form',kind='quote',format='full',source,title}:Props) {
   const [status,setStatus]=useState('');
@@ -43,29 +61,29 @@ export function LeadForm({id='quote-form',kind='quote',format='full',source,titl
       setPending(false);
     }
   }
+  const groups=getFieldGroups(kind,format);
+  const renderFields=(fields:Field[])=>fields.map(field=><LeadField key={field.name} field={field} id={prefix+field.name}/>);
+  const submitButton=<button className="button lead-submit" type="submit" disabled={pending}>
+    {pending?'Отправляем…':buttons[kind]} <span className="arrow" aria-hidden/>
+  </button>;
   return <form id={id} className={`lead-form ${format==='compact'?'compact-form':'full-form'}`} onSubmit={submit}
     onChange={() => { if(!started.current) {started.current=true;track('form_start',{kind,source});} }}>
     {title && <h2>{title}</h2>}
-    {format==='full' && <p className="form-instruction">Поля со звёздочкой обязательны для заполнения.</p>}
-    <div className="form-grid">
-      {getFields(kind,format).map(field=><div key={field.name} className={field.wide?'field wide':'field'}>
-        <label htmlFor={prefix+field.name}>{field.title}{field.required && ' *'}</label>
-        {field.type==='select' ? <select id={prefix+field.name} name={field.name} defaultValue="">{['Выберите тип',...transportOptions].map((option,i)=><option key={option} value={i===0?'':option}>{option}</option>)}</select> :
-         field.type==='textarea' ? <textarea id={prefix+field.name} name={field.name} rows={3} maxLength={1000}/> :
-         <input id={prefix+field.name} name={field.name} type={field.type||'text'} required={field.required}
-          autoComplete={{phone:'tel',email:'email',company:'organization',name:'name'}[field.name as 'phone'|'email'|'company'|'name']}
-          inputMode={field.name==='inn'?'numeric':undefined} min={field.type==='number'?(field.name==='fleet'?1:0.01):undefined}
-          step={field.type==='number'?(field.name==='fleet'?1:'any'):undefined}
-          maxLength={field.name==='phone'?32:180} placeholder={field.hint}/>}
-      </div>)}
-      <div className="form-trap" aria-hidden="true"><label htmlFor={prefix+'website'}>Сайт организации</label><input id={prefix+'website'} name="website" tabIndex={-1} autoComplete="off" /></div>
-      {format==='compact' && <button className="button" type="submit" disabled={pending}>{pending?'Отправляем…':buttons[kind]} <span className="arrow" aria-hidden/></button>}
-    </div>
+    {format==='compact' ?
+      <div className="form-grid">{renderFields(groups[0].fields)}{submitButton}</div> :
+      <>
+        <p className="form-instruction">Поля со звёздочкой обязательны для заполнения.</p>
+        {groups.map(group=><fieldset className="form-group" key={group.title}>
+          <legend>{group.title}</legend><div className="form-grid">{renderFields(group.fields)}</div>
+        </fieldset>)}
+      </>
+    }
+    <div className="form-trap" aria-hidden="true"><label htmlFor={prefix+'website'}>Сайт организации</label><input id={prefix+'website'} name="website" tabIndex={-1} autoComplete="off" /></div>
     <div className="form-bottom">
       <label className="check"><input name="consent" type="checkbox" value="yes" required/> <span>Я даю <Link href="/consent" target="_blank" rel="noopener noreferrer">согласие на обработку персональных данных</Link>.</span></label>
       {format==='compact' && <Link href="/raschet" className="fine-link">Расширенная заявка <span className="arrow" aria-hidden/></Link>}
+      {format==='full' && submitButton}
     </div>
     {status && <p ref={error} tabIndex={-1} className="form-error" role="alert">{status}</p>}
-    {format==='full' && <button className="button" type="submit" disabled={pending}>{pending?'Отправляем…':buttons[kind]} <span className="arrow" aria-hidden/></button>}
   </form>;
 }

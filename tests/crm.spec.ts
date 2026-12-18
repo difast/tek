@@ -40,6 +40,19 @@ test('CRM protects leads and manages a PostgreSQL submission',async({page,reques
   await page.reload();
   await expect(page.getByLabel('Статус')).toHaveValue('active');
   await expect(page.getByLabel('Внутренняя заметка')).toHaveValue('Перезвонить после расчёта');
+  const newId=randomUUID();
+  const destination=`Тверь ${newId.slice(0,8)}`;
+  await page.goto(`/crm?${new URLSearchParams({status:'new',q:destination})}`);
+  await expect(page.getByText('Заявки не найдены.')).toBeVisible();
+  const nextLead=await request.post('/api/leads',{
+    headers:{origin:'http://127.0.0.1:3101','x-test-client-ip':'192.0.2.205'},
+    data:{kind:'quote',format:'compact',origin:'Москва',destination,phone:'+7 900 123-45-67',
+      source:'/',website:'',consent:'yes',submissionId:newId},
+  });
+  expect(nextLead.status()).toBe(201);
+  await expect(page.getByRole('table')).toContainText(destination,{timeout:15000});
+  await expect(page.getByRole('searchbox',{name:'Поиск'})).toHaveValue(destination);
+  await expect(page.getByLabel('Статус')).toHaveValue('new');
   await page.getByRole('button',{name:'Выйти'}).click();
   await expect(page).toHaveURL(/\/crm\/login$/);
   await page.goto(`/crm/${id}`);

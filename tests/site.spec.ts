@@ -219,3 +219,32 @@ test('cookie notice stays in the lower right and remembers dismissal',async({pag
   await page.getByRole('button',{name:'Управление настройками cookie'}).click();
   await expect(notice.getByRole('link',{name:'Подробнее'})).toHaveAttribute('href','/cookies');
 });
+
+test('loading date accepts Russian input and sends the selected calendar date as ISO',async({page})=>{
+  await page.goto('/raschet');
+  const form=page.locator('#quote-form');
+  const date=form.getByLabel('Планируемая дата погрузки');
+  await date.fill('31022027');
+  await form.getByLabel('Особые условия перевозки').focus();
+  await expect(form.getByText('Введите существующую дату в формате ДД.ММ.ГГГГ.')).toBeVisible();
+  expect(await date.evaluate(input=>(input as HTMLInputElement).checkValidity())).toBe(false);
+  await date.fill('05032027');
+  await expect(date).toHaveValue('05.03.2027');
+  await expect(form.locator('input[name="date"]')).toHaveValue('2027-03-05');
+
+  await page.evaluate(()=>Object.defineProperty(HTMLInputElement.prototype,'showPicker',{value:undefined,configurable:true}));
+  await form.getByRole('button',{name:'Открыть календарь'}).click();
+  await form.getByLabel('Выбрать дату погрузки').fill('2027-03-06');
+  await expect(date).toHaveValue('06.03.2027');
+
+  for(const [label,value] of [
+    ['Город отправления','Москва'],['Город назначения','Казань'],['Наименование груза','Коробки'],
+    ['Вес, кг','25'],['Наименование организации или ИП','Тест'],['Контактное лицо','Иван'],
+    ['Телефон','+7 999 123-45-67'],['Электронная почта','test@example.test'],
+  ]) await form.getByLabel(label).fill(value);
+  await form.getByRole('checkbox').check();
+  const sent=page.waitForRequest(request=>request.method()==='POST' && request.url().endsWith('/api/leads'));
+  await form.getByRole('button',{name:'Отправить запрос'}).click();
+  expect((await sent).postDataJSON().date).toBe('2027-03-06');
+  await expect(page).toHaveURL(/\/spasibo$/);
+});
