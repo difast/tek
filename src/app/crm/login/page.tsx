@@ -8,16 +8,16 @@ const errors:Record<string,string>={
   unavailable:'Вход временно недоступен.',
 };
 
-export default async function Login({searchParams}:{searchParams:Promise<{error?:string}>}) {
+export default async function Login({searchParams}:{searchParams:Promise<{error?:string;ref?:string}>}) {
   if(await crmAuthenticated()) redirect('/crm');
-  const {error}=await searchParams;
+  const {error,ref}=await searchParams;
   const ready=crmReady();
   return <section className="crm-login">
     <h1>Вход в CRM</h1>
     {ready?<form action={login}>
       <label>Электронная почта<input type="email" autoComplete="username" name="login" required maxLength={254}/></label>
       <label>Пароль<input type="password" autoComplete="current-password" name="password" required maxLength={512}/></label>
-      {error && Object.hasOwn(errors,error) && <p className="crm-error" role="alert">{errors[error]}</p>}
+      {error && Object.hasOwn(errors,error) && <p className="crm-error" role="alert">{errors[error]} {error==='unavailable' && typeof ref==='string' && /^[a-f0-9]{10}$/.test(ref) && <>Код обращения: <code>{ref}</code>.</>}</p>}
       <button className="button" type="submit">Войти</button>
     </form>:<p>CRM пока недоступна.</p>}
   </section>;

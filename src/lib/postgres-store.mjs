@@ -1,18 +1,13 @@
 import pg from 'pg';
+import { postgresOptions } from './postgres-options.mjs';
 
 let pool;
 let initialized;
 
 function getPool() {
   if (!pool) {
-    const ca=process.env.DATABASE_CA_CERT?.replace(/\\n/g,'\n');
-    const url=new URL(process.env.DATABASE_URL);
-    if(url.protocol!=='postgres:' && url.protocol!=='postgresql:') throw new Error('Invalid database protocol');
-    if(['sslmode','sslrootcert','sslcert','sslkey','uselibpqcompat'].some(key=>url.searchParams.has(key)))
-      throw new Error('Configure TLS with DATABASE_SSL_MODE and DATABASE_CA_CERT');
     pool=new pg.Pool({
-      connectionString:url.toString(),
-      ssl:process.env.DATABASE_SSL_MODE==='disable'?false:{rejectUnauthorized:true,...(ca?{ca}:{})},
+      ...postgresOptions(),
       max:5,connectionTimeoutMillis:4000,query_timeout:6000,statement_timeout:5000,
     });
     pool.on('error',()=>console.error('Fortrace PostgreSQL idle connection failed'));

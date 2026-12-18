@@ -1,14 +1,20 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { forgetCrmSession, isCrmStatus, requireCrm, tryCrmLogin } from '@/lib/crm';
 import { updateCrmLead } from '@/lib/postgres-store.mjs';
+import { postgresFailure } from '@/lib/postgres-options.mjs';
 
 export async function login(form:FormData) {
   const fields=z.object({login:z.string().max(254),password:z.string().max(512)}).safeParse(Object.fromEntries(form));
   if(!fields.success) redirect('/crm/login?error=invalid');
-  const status=await tryCrmLogin(fields.data.login,fields.data.password).catch(()=> 'unavailable');
+  const status=await tryCrmLogin(fields.data.login,fields.data.password).catch(error=>{
+    const reference=randomBytes(5).toString('hex');
+    console.error(`[fortrace-crm] login ${reference} ${postgresFailure(error)}`);
+    redirect(`/crm/login?error=unavailable&ref=${reference}`);
+  });
   if(status==='ok') redirect('/crm');
   redirect(`/crm/login?error=${status}`);
 }
