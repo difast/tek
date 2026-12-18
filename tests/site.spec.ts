@@ -26,7 +26,7 @@ test('all pre-rendered pages return one H1 and unique metadata',async({request})
     expect(titles.has(title!),path).toBeFalsy();
     expect(descriptions.has(description!),path).toBeFalsy();
     titles.add(title!);descriptions.add(description!);
-    expect(html,path).not.toMatch(/\bИнтегро\b/);
+    expect(html,path).not.toMatch(/Интегро|Волгоград|Планируемый операционный офис/i);
   }
   const robots=await request.get('/robots.txt');
   const result=await request.get('/sitemap.xml');
@@ -87,7 +87,7 @@ test('responsive navigation, screenshots and accessibility',async({page})=>{
 });
 
 function payload(){
-  return {kind:'quote',format:'compact',origin:'Волгоград',destination:'Москва',phone:'+7 999 123-45-67',
+  return {kind:'quote',format:'compact',origin:'Москва',destination:'Казань',phone:'+7 999 123-45-67',
     source:'/',website:'',consent:'yes',submissionId:randomUUID()};
 }
 const headers={origin,'x-test-client-ip':'192.0.2.15'};
@@ -95,8 +95,8 @@ const headers={origin,'x-test-client-ip':'192.0.2.15'};
 test('quote form stores the request, redirects and sends an SMTP notification',async({page})=>{
   await page.goto('/');
   const form=page.locator('#quote-form');
-  await form.getByLabel('Город отправления').fill('Волгоград');
-  await form.getByLabel('Город назначения').fill('Москва');
+  await form.getByLabel('Город отправления').fill('Москва');
+  await form.getByLabel('Город назначения').fill('Казань');
   await form.getByLabel('Телефон').fill('+7 999 123-45-67');
   await form.getByRole('checkbox').check();
   await form.getByRole('button',{name:'Отправить запрос'}).click();
@@ -110,7 +110,7 @@ test('quote form stores the request, redirects and sends an SMTP notification',a
   const db=new DatabaseSync(join(root,'leads.sqlite'),{readOnly:true});
   const row=db.prepare('SELECT payload FROM leads ORDER BY created DESC LIMIT 1').get();
   db.close();
-  expect(JSON.parse(String(row?.payload))).toMatchObject({kind:'quote',values:{origin:'Волгоград',destination:'Москва'}});
+  expect(JSON.parse(String(row?.payload))).toMatchObject({kind:'quote',values:{origin:'Москва',destination:'Казань'}});
 });
 
 test('server rejects malformed, foreign, oversized, spam and rate-limited requests',async({request})=>{
@@ -123,7 +123,7 @@ test('server rejects malformed, foreign, oversized, spam and rate-limited reques
   const body=payload();
   expect((await request.post('/api/leads',{headers,data:body})).status()).toBe(201);
   expect((await request.post('/api/leads',{headers,data:body})).status()).toBe(201);
-  expect((await request.post('/api/leads',{headers,data:{...body,destination:'Казань'}})).status()).toBe(409);
+  expect((await request.post('/api/leads',{headers,data:{...body,destination:'Самара'}})).status()).toBe(409);
   expect((await request.post('/api/leads',{headers,data:payload()})).status()).toBe(201);
   const rejected=await request.post('/api/leads',{headers,data:payload()});
   expect(rejected.status()).toBe(429);
@@ -133,7 +133,7 @@ test('server rejects malformed, foreign, oversized, spam and rate-limited reques
 test('commercial, carrier and full quote accept distinct validated payloads',async({request})=>{
   const identity={company:'Тестовая организация',name:'Контактное лицо',phone:'+7 999 123-45-67',email:'qa@example.test'};
   const full={...payload(),...identity,format:'full',cargo:'Палеты',weight:'800',volume:'2.5',date:'2027-01-15',vehicle:'Фургон'};
-  const carrier={...payload(),...identity,kind:'carrier',format:'full',source:'/perevozchikam',payload:'3',fleet:'2',inn:'7707083893',region:'Волгоградская область',vehicle:'Фургон',lanes:'Юг — Центр'};
+  const carrier={...payload(),...identity,kind:'carrier',format:'full',source:'/perevozchikam',payload:'3',fleet:'2',inn:'7707083893',region:'Москва',vehicle:'Фургон',lanes:'Юг — Центр'};
   const client={origin,'x-test-client-ip':'192.0.2.20'};
   expect((await request.post('/api/leads',{headers:client,data:full})).status()).toBe(201);
   expect((await request.post('/api/leads',{headers:client,data:{...full,submissionId:randomUUID(),kind:'commercial',source:'/zakazchikam'}})).status()).toBe(201);
@@ -179,4 +179,40 @@ test('analytics requires permission and captures an attributed conversion',async
   await form.getByRole('button',{name:'Отправить запрос'}).click();
   expect((await data).postDataJSON().attribution).toMatchObject({utm_source:'qa',utm_campaign:'corporate'});
   expect(await event).toEqual(['form_start','quote_submit','form_success']);
+});
+
+test('Moscow contacts, supplied favicons and legal documents are published',async({page,request})=>{
+  await page.goto('/kontakty');
+  const details=page.locator('.contact-details');
+  for(const value of ['ООО «ОДИН НА ОДИН»','9734021554','773401001','1257700576242','85052027','ул. Маршала Катукова, д. 22, к. 1.']){
+    await expect(details).toContainText(value.replace(/\.$/,''));
+  }
+  await expect(details.getByRole('link',{name:'+7 (495) 741-94-01'})).toHaveAttribute('href','tel:+74957419401');
+  await expect(details.getByRole('link',{name:'info@fortreis.ru'})).toHaveAttribute('href','mailto:info@fortreis.ru');
+  await expect(page.locator('head link[rel="icon"][href^="/favicon.ico"]')).toHaveCount(1);
+  await expect(page.locator('head link[rel="icon"][href^="/icon.svg"]')).toHaveCount(1);
+  expect((await (await request.get('/favicon.ico')).body()).equals(readFileSync('src/app/favicon.ico'))).toBe(true);
+  expect((await (await request.get('/icon.svg')).body()).equals(readFileSync('public/brand/favicon.svg'))).toBe(true);
+  expect(await (await request.get('/brand/russia.svg')).text()).not.toMatch(/Волгоград/i);
+  for(const url of ['/privacy','/consent','/cookies']){
+    await page.goto(url);
+    await expect(page.locator('.legal-copy')).toContainText('info@fortreis.ru');
+  }
+});
+
+test('cookie notice stays in the lower right and remembers dismissal',async({page})=>{
+  test.skip(process.env.FORTRACE_TEST_ANALYTICS==='true','This test covers the default build without a counter');
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  const notice=page.getByRole('region',{name:'Настройки cookie'});
+  await expect(notice).toBeVisible();
+  const box=await notice.boundingBox();
+  expect(box!.x+box!.width).toBeGreaterThan(350);
+  expect(box!.y+box!.height).toBeGreaterThan(800);
+  await notice.getByRole('button',{name:'Понятно'}).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('button',{name:'Управление настройками cookie'}).click();
+  await expect(notice.getByRole('link',{name:'Подробнее'})).toHaveAttribute('href','/cookies');
 });

@@ -41,5 +41,5 @@ export function validateLead(raw:unknown) {
     if(!valid) return {message:`Проверьте поле «${field.title}».`} as const;
     values[field.name]=value;
   }
-  return {data:{kind,format,submissionId,source,attribution,values,consentVersion:process.env.CONSENT_VERSION || 'draft',receivedAt:new Date().toISOString()}} as const;
+  return {data:{kind,format,submissionId,source,attribution,values,consentVersion:process.env.CONSENT_VERSION || 'v2',receivedAt:new Date().toISOString()}} as const;
 }

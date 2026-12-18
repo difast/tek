@@ -7,7 +7,7 @@ import { photos, publishedServices, steps, type Photo } from '@/lib/content';
 
 export function Logo({footer=false}:{footer?:boolean}) {
   return <Link href="/" className="logo" aria-label="Фортрейс — главная">
-    <Image src="/brand/horizontal.svg" alt="" width={275} height={53} priority={!footer}/>
+    <Image src="/brand/horizontal.svg" alt="" width={240} height={60} priority={!footer}/>
     <span>Транспортно-логистическая компания</span>
   </Link>;
 }
@@ -35,11 +35,11 @@ export function Header() {
 }
 export function Contacts({full=false}:{full?:boolean}) {
   const tel=company.phone?.replace(/[^+\d]/g,'');
-  const details=[['Организация',company.legalName],['ИНН',company.inn],['ОГРН / ОГРНИП',company.ogrn],['КПП',company.kpp],['Юридический адрес',company.address],['Номер в реестре экспедиторов',company.registry]].filter(([,value])=>value);
+  const details=[['Организация',company.legalName],['ИНН',company.inn],['ОГРН / ОГРНИП',company.ogrn],['КПП',company.kpp],['ОКПО',company.okpo],['Юридический адрес',company.address],['Номер в реестре экспедиторов',company.registry]].filter(([,value])=>value);
   return <>
     {company.phone && <p><a href={`tel:${tel}`}>{company.phone}</a></p>}
     {company.email && <p><a href={`mailto:${company.email}`}>{company.email}</a></p>}
-    {company.office ? <p>Операционный офис · {company.office}</p> : <p>Планируемый операционный офис · Волгоград</p>}
+    {company.office ? <p>Операционный офис · {company.office}</p> : null}
     {full && details.length>0 && <dl className="data-list">{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
   </>;
 }
@@ -87,7 +87,7 @@ export function Geography({expanded=false}:{expanded?:boolean}) {
     <p className="section-intro">Организуем автомобильные грузоперевозки между регионами России. Подачу транспорта и сроки доставки уточняем по маршруту и условиям на площадках.</p>
     <div className="map" tabIndex={0} role="region" aria-label="Карта направлений перевозок"><Image src="/brand/russia.svg" width={1090} height={510} alt="Схема направлений через крупные транспортные узлы России"/></div>
     <div className="map-caption"><span><i aria-hidden/> Основные транспортные направления</span><span>Города на схеме обозначают транспортные узлы.</span></div>
-    {expanded && <div className="geo-notes"><article><h3>Запад и Юг</h3><p>Санкт-Петербург, Москва, Ростов-на-Дону, Волгоград и связи с Поволжьем.</p></article><article><h3>Поволжье, Урал и Сибирь</h3><p>Казань, Екатеринбург, Новосибирск, Красноярск и Иркутск.</p></article><article><h3>Дальний Восток</h3><p>Направления на Хабаровск и Владивосток с уточнением доступности транспорта.</p></article></div>}
+    {expanded && <div className="geo-notes"><article><h3>Запад и Юг</h3><p>Москва, Санкт-Петербург, Ростов-на-Дону и связи с Поволжьем.</p></article><article><h3>Поволжье, Урал и Сибирь</h3><p>Казань, Екатеринбург, Новосибирск, Красноярск и Иркутск.</p></article><article><h3>Дальний Восток</h3><p>Направления на Хабаровск и Владивосток с уточнением доступности транспорта.</p></article></div>}
   </div></section>;
 }
 export function Faq({items}:{items:[string,string][]}) {

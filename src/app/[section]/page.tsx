@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { InteriorHero, PageAction } from '@/components/interior';
-import { AboutPage, CarriersPage, ContactPage, CustomersPage, GeographyPage, LegalPage, PressPage, QuotePage, SuccessPage, TransportPage } from '@/components/section-content';
+import { AboutPage, CarriersPage, ContactPage, CustomersPage, GeographyPage, PressPage, QuotePage, SuccessPage, TransportPage } from '@/components/section-content';
+import { LegalPage } from '@/components/legal-page';
 import { sections } from '@/lib/sections';
 import { seo } from '@/lib/seo';
 

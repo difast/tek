@@ -9,8 +9,8 @@ const identity:Field[] = [
   {name:'email',title:'Электронная почта',type:'email',required:true},
 ];
 const route:Field[] = [
-  {name:'origin',title:'Город отправления',required:true,hint:'Например, Волгоград'},
-  {name:'destination',title:'Город назначения',required:true,hint:'Например, Москва'},
+  {name:'origin',title:'Город отправления',required:true,hint:'Например, Москва'},
+  {name:'destination',title:'Город назначения',required:true,hint:'Например, Казань'},
 ];
 const details:Field[] = [
   {name:'cargo',title:'Наименование груза',required:true},
