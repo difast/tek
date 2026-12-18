@@ -30,6 +30,8 @@ test('CRM protects leads and manages a PostgreSQL submission',async({page,reques
   await page.getByRole('button',{name:'Найти'}).click();
   await expect(page.getByRole('table')).toContainText('Москва → Тверь');
   await page.getByRole('link',{name:'Расчёт перевозки'}).click();
+  await expect(page).toHaveURL(new RegExp('/crm/'+id+'$'));
+  await page.waitForLoadState('networkidle');
   await expect(page.getByText('+7 900 123-45-67')).toBeVisible();
   await page.getByLabel('Статус').selectOption('active');
   await page.getByLabel('Внутренняя заметка').fill('Перезвонить после расчёта');

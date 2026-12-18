@@ -1,5 +1,3 @@
-import { isIP } from 'node:net';
-
 function configError(code) {
   return Object.assign(new Error('Invalid PostgreSQL configuration'),{code});
 }
@@ -11,7 +9,7 @@ export function postgresOptions(env=process.env) {
   if(!['postgres:','postgresql:'].includes(url.protocol) || !url.hostname)
     throw configError('DB_INVALID_URL');
 
-  const mode=env.DATABASE_SSL_MODE?.trim() || url.searchParams.get('sslmode') || 'verify-full';
+  const mode=url.searchParams.get('sslmode') ?? 'verify-full';
   if(!['disable','verify-full','require'].includes(mode))
     throw configError('DB_INVALID_SSL_MODE');
   // Keep TLS options under application control when pg parses the connection string.
@@ -19,18 +17,9 @@ export function postgresOptions(env=process.env) {
     url.searchParams.delete(parameter);
   }
 
-  const hostaddr=env.DATABASE_HOSTADDR?.trim();
-  const servername=url.hostname;
-  if(hostaddr) {
-    if(!isIP(hostaddr) || (mode!=='disable' && isIP(servername.replace(/^\[|\]$/g,''))))
-      throw configError('DB_INVALID_HOSTADDR');
-    url.searchParams.delete('host');
-    url.hostname=isIP(hostaddr)===6?`[${hostaddr}]`:hostaddr;
-  }
-  const ca=env.DATABASE_CA_CERT?.trim().replace(/\\n/g,'\n');
   return {
     connectionString:url.toString(),
-    ssl:mode==='disable'?false:{rejectUnauthorized:true,...(ca?{ca}:{}),...(hostaddr?{servername}:{})},
+    ssl:mode==='disable'?false:{rejectUnauthorized:mode==='verify-full'},
   };
 }
 

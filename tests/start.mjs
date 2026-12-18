@@ -22,12 +22,13 @@ await new Promise((resolve,reject)=>{
   smtp.once('error',reject);
   smtp.listen(0,'127.0.0.1',resolve);
 });
+const database=process.env.FORTRACE_TEST_DATABASE_URL?new URL(process.env.FORTRACE_TEST_DATABASE_URL):null;
+if(database && !database.searchParams.has('sslmode')) database.searchParams.set('sslmode','disable');
 const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3101'],{
   stdio:'inherit',
   env:{
     ...process.env,
-    DATABASE_URL:process.env.FORTRACE_TEST_DATABASE_URL || '',
-    DATABASE_SSL_MODE:'disable',
+    DATABASE_URL:database?.toString() || '',
     CRM_LOGIN:'operator@example.test',CRM_PASSWORD:'isolated-fixture-crm-password-2026',
     LEADS_ENABLED:'true',LEADS_ALLOWED_ORIGINS:origin,LEADS_RATE_SECRET:'isolated-fixture-rate-control-2026',
     LEADS_CLIENT_IP_HEADER:'x-test-client-ip',LEADS_DB_PATH:join(root,'leads.sqlite'),
