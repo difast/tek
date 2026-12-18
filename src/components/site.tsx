@@ -52,7 +52,7 @@ export function Footer() {
         <div><h2>Фортрейс</h2>{[...nav.slice(4),nav[1],nav[3]].map(([href,label])=><Link key={href} href={href}>{label}</Link>)}</div>
         <div><h2>Контакты</h2><Contacts/><TextLink href="/raschet">Запросить расчёт</TextLink></div>
       </div>
-      <div className="footer-bottom"><span>© Фортрейс</span>{legal.map(([href,label])=><Link key={href} href={href}>{label}</Link>)}</div>
+      <div className="footer-bottom"><span>© Фортрейс</span>{legal.map(([href,label])=><Link key={href} href={href} target="_blank" rel="noopener noreferrer">{label}</Link>)}</div>
     </div>
   </footer>;
 }

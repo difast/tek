@@ -37,7 +37,7 @@ export async function POST(req:Request) {
   const client=address && isIP(address) ? address : 'shared';
   let raw:unknown;
   try {
-    if(!allowAttempt(client)) return reply(429,'Слишком много запросов. Повторите попытку через 15 минут.');
+    if(!await allowAttempt(client)) return reply(429,'Слишком много запросов. Повторите попытку через 15 минут.');
     raw=await parseBody(req);
   } catch(error) {
     if(error instanceof RangeError) return reply(413,'Запрос слишком большой.');
@@ -47,7 +47,7 @@ export async function POST(req:Request) {
   const validated=validateLead(raw);
   if(!validated.data) return reply(422,validated.message);
   try {
-    const result=saveLead(validated.data);
+    const result=await saveLead(validated.data);
     if(result==='conflict') return reply(409,'Обновите страницу и отправьте заявку повторно.');
     after(async ()=> {
       try { await notifyLead(validated.data.submissionId); }

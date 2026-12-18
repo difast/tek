@@ -62,7 +62,7 @@ export function LeadForm({id='quote-form',kind='quote',format='full',source,titl
       {format==='compact' && <button className="button" type="submit" disabled={pending}>{pending?'Отправляем…':buttons[kind]} <span className="arrow" aria-hidden/></button>}
     </div>
     <div className="form-bottom">
-      <label className="check"><input name="consent" type="checkbox" value="yes" required/> <span>Я даю <Link href="/consent" target="_blank" rel="noopener">согласие на обработку персональных данных</Link>.</span></label>
+      <label className="check"><input name="consent" type="checkbox" value="yes" required/> <span>Я даю <Link href="/consent" target="_blank" rel="noopener noreferrer">согласие на обработку персональных данных</Link>.</span></label>
       {format==='compact' && <Link href="/raschet" className="fine-link">Расширенная заявка <span className="arrow" aria-hidden/></Link>}
     </div>
     {status && <p ref={error} tabIndex={-1} className="form-error" role="alert">{status}</p>}

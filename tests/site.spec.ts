@@ -189,6 +189,9 @@ test('Moscow contacts, supplied favicons and legal documents are published',asyn
   }
   await expect(details.getByRole('link',{name:'+7 (495) 741-94-01'})).toHaveAttribute('href','tel:+74957419401');
   await expect(details.getByRole('link',{name:'info@fortreis.ru'})).toHaveAttribute('href','mailto:info@fortreis.ru');
+  for(const path of ['/privacy','/consent','/cookies']){
+    await expect(page.locator(`.footer-bottom a[href="${path}"]`)).toHaveAttribute('target','_blank');
+  }
   await expect(page.locator('head link[rel="icon"][href^="/favicon.ico"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="icon"][href^="/icon.svg"]')).toHaveCount(1);
   expect((await (await request.get('/favicon.ico')).body()).equals(readFileSync('src/app/favicon.ico'))).toBe(true);

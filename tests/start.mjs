@@ -26,6 +26,9 @@ const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','
   stdio:'inherit',
   env:{
     ...process.env,
+    DATABASE_URL:process.env.FORTRACE_TEST_DATABASE_URL || '',
+    DATABASE_SSL_MODE:'disable',
+    CRM_LOGIN:'operator@example.test',CRM_PASSWORD:'isolated-fixture-crm-password-2026',
     LEADS_ENABLED:'true',LEADS_ALLOWED_ORIGINS:origin,LEADS_RATE_SECRET:'isolated-fixture-rate-control-2026',
     LEADS_CLIENT_IP_HEADER:'x-test-client-ip',LEADS_DB_PATH:join(root,'leads.sqlite'),
     SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtp.server.address().port),SMTP_SECURE:'false',

@@ -75,6 +75,7 @@ export function Analytics() {
     try { setChoice(localStorage.getItem(enabled?key:noticeKey)); }
     catch { setChoice(null); }
     const handleClick = (event:MouseEvent) => {
+      if(location.pathname==='/crm' || location.pathname.startsWith('/crm/')) return;
       const link = (event.target as Element).closest('a');
       if(link?.protocol === 'tel:') track('phone_click');
       if(link?.protocol === 'mailto:') track('email_click');
@@ -82,7 +83,9 @@ export function Analytics() {
     document.addEventListener('click',handleClick);
     return () => document.removeEventListener('click',handleClick);
   },[]);
-  useEffect(()=>{ if(enabled && analyticsAllowed()) activate(); },[pathname]);
+  const privatePage=pathname==='/crm' || pathname.startsWith('/crm/');
+  useEffect(()=>{ if(!privatePage && enabled && analyticsAllowed()) activate(); },[pathname,privatePage]);
+  if(privatePage) return null;
   function choose(value:string) {
     setChoice(value);
     try { localStorage.setItem(enabled?key:noticeKey,value); }
@@ -97,7 +100,7 @@ export function Analytics() {
     {choice!==null && choice!=='loading' && <button type="button" className="cookie-settings" onClick={()=>setChoice(null)} aria-label="Управление настройками cookie">Настройки cookie</button>}
     {choice===null && <section className="cookies" aria-labelledby="cookies-title">
       <h2 id="cookies-title">Настройки cookie</h2>
-      <p>{enabled ? 'Сохраняем ваш выбор в браузере. С вашего разрешения подключим аналитику посещений.' : 'Сайт сохраняет в браузере только ваш выбор по этому уведомлению. Аналитика сейчас отключена.'} <Link href="/cookies">Подробнее</Link></p>
+      <p>{enabled ? 'Сохраняем ваш выбор в браузере. С вашего разрешения подключим аналитику посещений.' : 'Сайт сохраняет в браузере только ваш выбор по этому уведомлению. Аналитика сейчас отключена.'} <Link href="/cookies" target="_blank" rel="noopener noreferrer">Подробнее</Link></p>
       <div>{enabled ? <>
         <button className="button" type="button" onClick={()=>choose('yes')}>Разрешить</button>
         <button className="button outline" type="button" onClick={()=>choose('no')}>Отклонить</button>

@@ -3,6 +3,10 @@ import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import nodemailer from 'nodemailer';
+import {
+  allowPostgresAttempt, claimPostgresLead, markPostgresDeferred, markPostgresSent,
+  pendingPostgresIds, purgePostgresLeads, readPostgresLead, savePostgresLead,
+} from './postgres-store.mjs';
 
 let database;
 let transport;
@@ -26,10 +30,11 @@ function db() {
   return database;
 }
 
-export function allowAttempt(client) {
+export async function allowAttempt(client) {
   const now=Date.now();
   const window=Math.floor(now/limitWindow);
   const key=createHmac('sha256',process.env.LEADS_RATE_SECRET).update(client).digest('hex');
+  if(process.env.DATABASE_URL) return allowPostgresAttempt('lead',key,window,8);
   const database=db();
   database.prepare('DELETE FROM rates WHERE window < ?').run(window-1);
   const { count }=database.prepare(`
@@ -39,9 +44,10 @@ export function allowAttempt(client) {
   return count<=8;
 }
 
-export function saveLead(lead) {
+export async function saveLead(lead) {
   const {receivedAt,...request}=lead;
   const fingerprint=createHash('sha256').update(JSON.stringify(request)).digest('hex');
+  if(process.env.DATABASE_URL) return savePostgresLead(lead,fingerprint);
   const database=db();
   const result=database.prepare('INSERT OR IGNORE INTO leads (id,fingerprint,payload,created) VALUES (?,?,?,?)')
     .run(lead.submissionId,fingerprint,JSON.stringify(lead),Date.now());
@@ -56,13 +62,13 @@ export function notificationConfigured() {
 
 export async function notifyLead(id) {
   if(!notificationConfigured()) return 'unconfigured';
-  const database=db();
+  const database=process.env.DATABASE_URL?null:db();
   const now=Date.now();
   const token=randomUUID();
-  const row=database.prepare(`
+  const row=database?database.prepare(`
     UPDATE leads SET lease=?, lease_token=?, attempts=attempts+1 WHERE id=? AND sent IS NULL
     AND (lease IS NULL OR lease<?) AND retry_after<=? RETURNING payload, attempts
-  `).get(now+300_000,token,id,now,now);
+  `).get(now+300_000,token,id,now,now):await claimPostgresLead(id,token,now);
   if(!row) return 'skipped';
   const port=Number(process.env.SMTP_PORT || 587);
   const secure=process.env.SMTP_SECURE === 'true' || port===465;
@@ -73,7 +79,7 @@ export async function notifyLead(id) {
       auth:process.env.SMTP_USER ? {user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD} : undefined,
       connectionTimeout:3000,greetingTimeout:3000,socketTimeout:4000,
     });
-    const lead=JSON.parse(row.payload);
+    const lead=typeof row.payload==='string'?JSON.parse(row.payload):row.payload;
     const subjects={quote:'Запрос расчёта',commercial:'Запрос коммерческого предложения',carrier:'Заявка перевозчика'};
     await transport.sendMail({
       from:process.env.SMTP_FROM,to:process.env.LEADS_NOTIFY_TO,
@@ -81,26 +87,32 @@ export async function notifyLead(id) {
       messageId:`<${id}@${process.env.SMTP_FROM.split('@').at(-1).replace(/[^a-zA-Z0-9.-]/g,'')}>`,
       text:`Заявка ${id}\nПолучена ${lead.receivedAt}\nКонтактные данные доступны в защищённом журнале заявок.\n`,
     });
-    database.prepare('UPDATE leads SET sent=?,lease=NULL,lease_token=NULL WHERE id=? AND lease_token=?').run(Date.now(),id,token);
+    if(database) database.prepare('UPDATE leads SET sent=?,lease=NULL,lease_token=NULL WHERE id=? AND lease_token=?').run(Date.now(),id,token);
+    else await markPostgresSent(id,token);
     return 'sent';
   } catch {
     const delay=Math.min(60*60_000,2**Math.min(row.attempts,10)*60_000);
-    database.prepare('UPDATE leads SET lease=NULL,lease_token=NULL,retry_after=? WHERE id=? AND lease_token=?').run(Date.now()+delay,id,token);
+    if(database) database.prepare('UPDATE leads SET lease=NULL,lease_token=NULL,retry_after=? WHERE id=? AND lease_token=?').run(Date.now()+delay,id,token);
+    else await markPostgresDeferred(id,token,Date.now()+delay);
     return 'deferred';
   }
 }
 
-export function pendingIds() {
+export async function pendingIds() {
+  if(process.env.DATABASE_URL) return pendingPostgresIds();
   const now=Date.now();
   return db().prepare('SELECT id FROM leads WHERE sent IS NULL AND retry_after<=? AND (lease IS NULL OR lease<?) ORDER BY created LIMIT 50')
     .all(now,now).map(row=>row.id);
 }
 
-export function readLead(id) {
+export async function readLead(id) {
+  if(process.env.DATABASE_URL) return (await readPostgresLead(id))?.payload??null;
   const row=db().prepare('SELECT payload FROM leads WHERE id=?').get(id);
   return row ? JSON.parse(row.payload) : null;
 }
 
-export function purgeLeads(days) {
-  return db().prepare('DELETE FROM leads WHERE created < ?').run(Date.now()-days*86_400_000).changes;
+export async function purgeLeads(days) {
+  const cutoff=Date.now()-days*86_400_000;
+  if(process.env.DATABASE_URL) return purgePostgresLeads(cutoff);
+  return db().prepare('DELETE FROM leads WHERE created < ?').run(cutoff).changes;
 }
