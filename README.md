@@ -35,4 +35,5 @@ npm start
 - [Анализ конкурентов](docs/research.md)
 - [SEO и маркетинговая аналитика](docs/seo.md)
 - [CRM и PostgreSQL на Timeweb](docs/crm.md)
+- [Работа в CRM / TMS, миграции и настройка](docs/tms.md)
 - [Отчёт о тестировании](docs/testing.md)

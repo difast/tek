@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import axe from 'axe-core';
+import pg from 'pg';
 import { industries, publishedServices } from '../src/lib/content';
 import { articles, sections } from '../src/lib/sections';
 
@@ -99,7 +100,9 @@ test('quote form stores the request, redirects and sends an SMTP notification',a
   await form.getByLabel('Город назначения').fill('Казань');
   await form.getByLabel('Телефон').fill('+7 999 123-45-67');
   await form.getByRole('checkbox').check();
+  const submission=page.waitForRequest(request=>request.url().endsWith('/api/leads')&&request.method()==='POST');
   await form.getByRole('button',{name:'Отправить запрос'}).click();
+  const {submissionId}=(await submission).postDataJSON();
   await expect(page).toHaveURL(/\/spasibo$/);
   await expect(page.getByRole('heading',{name:'Заявка принята'})).toBeVisible();
   const {root}=JSON.parse(readFileSync('test-results/runtime.json','utf8'));
@@ -107,10 +110,26 @@ test('quote form stores the request, redirects and sends an SMTP notification',a
     try { return readFileSync(join(root,'last-mail.eml'),'utf8'); }
     catch { return ''; }
   }).toContain('To: ops@example.test');
-  const db=new DatabaseSync(join(root,'leads.sqlite'),{readOnly:true});
-  const row=db.prepare('SELECT payload FROM leads ORDER BY created DESC LIMIT 1').get();
-  db.close();
-  expect(JSON.parse(String(row?.payload))).toMatchObject({kind:'quote',values:{origin:'Москва',destination:'Казань'}});
+  let payload:unknown;
+  if(process.env.FORTRACE_TEST_DATABASE_URL) {
+    const connection=new pg.Client({connectionString:process.env.FORTRACE_TEST_DATABASE_URL});
+    await connection.connect();
+    try {
+      const {rows}=await connection.query('SELECT payload FROM fortrace_leads WHERE id=$1',[submissionId]);
+      payload=rows[0]?.payload;
+    } finally {
+      await connection.end();
+    }
+  } else {
+    const db=new DatabaseSync(join(root,'leads.sqlite'),{readOnly:true});
+    try {
+      const row=db.prepare('SELECT payload FROM leads WHERE id=?').get(submissionId);
+      payload=JSON.parse(String(row?.payload));
+    } finally {
+      db.close();
+    }
+  }
+  expect(payload).toMatchObject({kind:'quote',values:{origin:'Москва',destination:'Казань'}});
 });
 
 test('server rejects malformed, foreign, oversized, spam and rate-limited requests',async({request})=>{

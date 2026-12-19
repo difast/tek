@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { postgresOptions } from './postgres-options.mjs';
+import { tmsMigrations } from './tms/migrations.mjs';
 
 let pool;
 let initialized;
@@ -35,6 +36,13 @@ async function initialize() {
       CREATE INDEX IF NOT EXISTS fortrace_leads_queue ON fortrace_leads (retry_after,created) WHERE sent IS NULL;
       CREATE INDEX IF NOT EXISTS fortrace_rates_expiry ON fortrace_rates (scope,bucket);
     `);
+    await conn.query('CREATE TABLE IF NOT EXISTS fortrace_schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
+    const applied=new Set((await conn.query('SELECT version FROM fortrace_schema_migrations')).rows.map(row=>row.version));
+    for(const [version,migration] of tmsMigrations) {
+      if(applied.has(version)) continue;
+      await conn.query(migration);
+      await conn.query('INSERT INTO fortrace_schema_migrations (version) VALUES ($1)',[version]);
+    }
     await conn.query('COMMIT');
   } catch (error) {
     await conn.query('ROLLBACK').catch(()=>{});
@@ -44,7 +52,7 @@ async function initialize() {
   }
 }
 
-async function query(sql, params=[]) {
+export async function queryPostgres(sql, params=[]) {
   initialized ??= initialize().catch(error=>{
     initialized=undefined;
     throw error;
@@ -52,6 +60,24 @@ async function query(sql, params=[]) {
   await initialized;
   return getPool().query(sql,params);
 }
+
+export async function postgresTransaction(work) {
+  await queryPostgres('SELECT 1');
+  const connection=await getPool().connect();
+  try {
+    await connection.query('BEGIN');
+    const result=await work(connection);
+    await connection.query('COMMIT');
+    return result;
+  } catch(error) {
+    await connection.query('ROLLBACK').catch(()=>{});
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+const query=queryPostgres;
 
 export async function closePostgres() {
   if(pool) await pool.end();
@@ -110,23 +136,32 @@ export async function purgePostgresLeads(cutoff) {
   return result.rowCount;
 }
 
-export async function listCrmLeads({status,search,offset,limit}) {
+export async function listCrmLeads({status,search,offset,limit,responsible=null}) {
   const result=await query(`
     SELECT id,payload,status
     FROM fortrace_leads
     WHERE ($1='' OR status=$1)
+      AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM fortrace_tms_sales s WHERE s.lead_id=fortrace_leads.id AND s.responsible_id=$5))
       AND ($2='' OR strpos(lower(concat_ws(' ',id::text,payload->'values'->>'name',payload->'values'->>'company',
         payload->'values'->>'phone',payload->'values'->>'email',payload->'values'->>'origin',
         payload->'values'->>'destination',payload->'values'->>'inn')),lower($2))>0)
     ORDER BY created DESC,id DESC LIMIT $3 OFFSET $4
-  `,[status,search,limit,offset]);
+  `,[status,search,limit,offset,responsible]);
   return result.rows;
 }
 
-export async function updateCrmLead({id,status,note,revision}) {
-  const result=await query(`
-    UPDATE fortrace_leads SET status=$1,note=$2,revision=revision+1,updated_at=now()
-    WHERE id=$3 AND revision=$4
-  `,[status,note,id,revision]);
-  return result.rowCount===1;
+export async function updateCrmLead({id,status,note,revision,actor=null,responsible=null}) {
+  return postgresTransaction(async conn=>{
+    const {rows:[prior]}=await conn.query(`
+      SELECT status,note,revision FROM fortrace_leads
+      WHERE id=$1 AND revision=$2 AND ($3::uuid IS NULL OR EXISTS(
+        SELECT 1 FROM fortrace_tms_sales s WHERE s.lead_id=fortrace_leads.id AND s.responsible_id=$3))
+      FOR UPDATE
+    `,[id,revision,responsible]);
+    if(!prior) return false;
+    await conn.query('UPDATE fortrace_leads SET status=$2,note=$3,revision=revision+1,updated_at=now() WHERE id=$1',[id,status,note]);
+    if(actor) await conn.query('INSERT INTO fortrace_tms_audit(actor,kind,entity_id,event,previous,current) VALUES ($1,$2,$3,$4,$5,$6)',
+      [actor,'sales',id,'inbox',JSON.stringify(prior),JSON.stringify({status,note})]);
+    return true;
+  });
 }

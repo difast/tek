@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireCrm, isCrmStatus, leadKinds, statuses, crmTimestamp } from '@/lib/crm';
 import { listCrmLeads } from '@/lib/postgres-store.mjs';
-import { logout } from './actions';
+import { onlyOwn } from '@/lib/tms/access';
 import { CrmRefresh } from './refresh-control';
 
 const pageSize=25;
@@ -10,14 +10,14 @@ function pageLink(status:string,search:string,page:number) {
 }
 
 export default async function CrmHome({searchParams}:{searchParams:Promise<{status?:string;q?:string;page?:string;error?:string}>}) {
-  await requireCrm();
+  const actor=await requireCrm('sales');
   const params=await searchParams;
   const status=typeof params.status==='string' && isCrmStatus(params.status)?params.status:'';
   const search=typeof params.q==='string'?params.q.trim().slice(0,150):'';
   const page=typeof params.page==='string' && /^\d{1,4}$/.test(params.page)?Math.max(1,Number(params.page)):1;
-  const rows=await listCrmLeads({status,search,offset:(page-1)*pageSize,limit:pageSize+1}).catch(()=>null);
+  const rows=await listCrmLeads({status,search,offset:(page-1)*pageSize,limit:pageSize+1,responsible:onlyOwn(actor,'sales')?actor.id:null}).catch(()=>null);
   return <section>
-    <div className="crm-top"><h1>Заявки</h1><form action={logout}><button className="button outline" type="submit">Выйти</button></form></div>
+    <div className="crm-top"><h1>Заявки</h1><Link href="/crm/workspace/sales">Воронка продаж</Link></div>
     <div className="crm-toolbar"><form method="get" className="crm-filters">
       <label>Поиск<input type="search" name="q" maxLength={150} defaultValue={search} placeholder="Компания, телефон, маршрут"/></label>
       <label>Статус<select name="status" defaultValue={status}><option value="">Все статусы</option>

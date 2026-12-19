@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { crmAuthenticated, crmReady } from '@/lib/crm';
+import { crmPrincipal, crmReady } from '@/lib/crm';
 import { login } from '../actions';
 
 const errors:Record<string,string>={
@@ -9,7 +9,8 @@ const errors:Record<string,string>={
 };
 
 export default async function Login({searchParams}:{searchParams:Promise<{error?:string;ref?:string}>}) {
-  if(await crmAuthenticated()) redirect('/crm');
+  const actor=await crmPrincipal();
+  if(actor) redirect(actor.id?'/crm/dashboard':'/crm');
   const {error,ref}=await searchParams;
   const ready=crmReady();
   return <section className="crm-login">

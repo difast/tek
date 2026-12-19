@@ -26,8 +26,8 @@ test('CRM protects leads and manages a PostgreSQL submission',async({page,reques
   await expect(page).toHaveURL(/\/crm$/);
   const [cookie]=await page.context().cookies('http://127.0.0.1:3101/crm');
   expect(cookie).toMatchObject({name:'fortrace_crm_session',httpOnly:true,secure:true,sameSite:'Lax',path:'/crm'});
-  await page.getByRole('searchbox',{name:'Поиск'}).fill(id);
-  await page.getByRole('button',{name:'Найти'}).click();
+  await page.getByRole('searchbox',{name:'Поиск',exact:true}).fill(id);
+  await page.locator('.crm-filters').getByRole('button',{name:'Найти',exact:true}).click();
   await expect(page.getByRole('table')).toContainText('Москва → Тверь');
   await page.getByRole('link',{name:'Расчёт перевозки'}).click();
   await expect(page).toHaveURL(new RegExp('/crm/'+id+'$'));
@@ -35,7 +35,7 @@ test('CRM protects leads and manages a PostgreSQL submission',async({page,reques
   await expect(page.getByText('+7 900 123-45-67')).toBeVisible();
   await page.getByLabel('Статус').selectOption('active');
   await page.getByLabel('Внутренняя заметка').fill('Перезвонить после расчёта');
-  await page.getByRole('button',{name:'Сохранить'}).click();
+  await page.getByRole('button',{name:'Сохранить',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Изменения сохранены');
   await page.reload();
   await expect(page.getByLabel('Статус')).toHaveValue('active');
@@ -51,7 +51,7 @@ test('CRM protects leads and manages a PostgreSQL submission',async({page,reques
   });
   expect(nextLead.status()).toBe(201);
   await expect(page.getByRole('table')).toContainText(destination,{timeout:15000});
-  await expect(page.getByRole('searchbox',{name:'Поиск'})).toHaveValue(destination);
+  await expect(page.getByRole('searchbox',{name:'Поиск',exact:true})).toHaveValue(destination);
   await expect(page.getByLabel('Статус')).toHaveValue('new');
   await page.getByRole('button',{name:'Выйти'}).click();
   await expect(page).toHaveURL(/\/crm\/login$/);

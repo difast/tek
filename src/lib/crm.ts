@@ -3,6 +3,8 @@ import { isIP } from 'node:net';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { allowPostgresAttempt } from './postgres-store.mjs';
+import { closeStaffSession, staffLogin, staffSession } from './tms/staff';
+import { can, type Principal } from './tms/access';
 
 const name='fortrace_crm_session';
 const ttl=8*60*60;
@@ -38,15 +40,24 @@ function equal(a:string,b:string) {
   const hash=(value:string)=>createHash('sha256').update(value).digest();
   return timingSafeEqual(hash(a),hash(b));
 }
-export async function crmAuthenticated() {
+async function ownerAuthenticated() {
   if(!crmReady()) return false;
   const token=(await cookies()).get(name)?.value;
   if(!token || !/^\d{10}\.[a-f0-9]{32}\.[a-f0-9]{64}$/.test(token)) return false;
   const [expires,nonce,mac]=token.split('.');
   return Number(expires)>Math.floor(Date.now()/1000) && timingSafeEqual(Buffer.from(mac,'hex'),signature(`${expires}.${nonce}`));
 }
-export async function requireCrm() {
-  if(!await crmAuthenticated()) redirect('/crm/login');
+export async function crmPrincipal():Promise<Principal|null> {
+  if(!crmReady()) return null;
+  if(await ownerAuthenticated()) return {id:null,name:'Владелец',email:process.env.CRM_LOGIN!.trim().toLowerCase(),roles:['director','admin']};
+  return staffSession().catch(()=>null);
+}
+export async function crmAuthenticated() { return Boolean(await crmPrincipal()); }
+export async function requireCrm(access?:string) {
+  const person=await crmPrincipal();
+  if(!person) redirect('/crm/login');
+  if(access && !can(person,access)) redirect('/crm/dashboard?denied=1');
+  return person;
 }
 export async function tryCrmLogin(login:string,password:string) {
   if(!crmReady()) return 'unavailable';
@@ -57,11 +68,13 @@ export async function tryCrmLogin(login:string,password:string) {
   if(!await allowPostgresAttempt('login',key,Math.floor(Date.now()/900_000),10)) return 'limited';
   const validLogin=equal(login.trim().toLowerCase(),process.env.CRM_LOGIN!.trim().toLowerCase());
   const validPassword=equal(password,process.env.CRM_PASSWORD!);
-  if(!validLogin || !validPassword) return 'invalid';
+  if(!validLogin || !validPassword)
+    return !validLogin && await staffLogin(login.trim().toLowerCase(),password) ? 'staff' : 'invalid';
   const value=`${Math.floor(Date.now()/1000)+ttl}.${randomBytes(16).toString('hex')}`;
   (await cookies()).set(name,`${value}.${signature(value).toString('hex')}`,{...settings,maxAge:ttl});
   return 'ok';
 }
 export async function forgetCrmSession() {
+  await closeStaffSession();
   (await cookies()).set(name,'',{...settings,maxAge:0});
 }

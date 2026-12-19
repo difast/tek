@@ -3,6 +3,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   allowedDevOrigins: process.env.CODEX_PREVIEW_HOST ? [process.env.CODEX_PREVIEW_HOST] : undefined,
   poweredByHeader: false,
+  experimental:{serverActions:{bodySizeLimit:'3mb'}},
   images: { formats: ['image/avif','image/webp'] },
   async headers() {
     return [{
