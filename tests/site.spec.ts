@@ -33,11 +33,20 @@ test('all pre-rendered pages return one H1 and unique metadata',async({request})
   const robots=await request.get('/robots.txt');
   const result=await request.get('/sitemap.xml');
   if(process.env.FORTRACE_TEST_INDEXABLE==='true') {
-    expect(await robots.text()).toContain('Sitemap: https://fortrace.example.test/sitemap.xml');
-    expect(await result.text()).toContain('https://fortrace.example.test/uslugi/ftl');
-    expect(await result.text()).not.toContain('/spasibo');
-    expect(await result.text()).not.toContain('/privacy');
-    expect(await (await request.get('/uslugi/ftl')).text()).toContain('<link rel="canonical" href="https://fortrace.example.test/uslugi/ftl"');
+    const siteOrigin=new URL(process.env.SITE_URL??'https://fortrace.example.test').origin;
+    const robotsText=await robots.text();
+    const sitemapText=await result.text();
+    expect(robotsText).toContain(`Sitemap: ${siteOrigin}/sitemap.xml`);
+    expect(robotsText).toContain('Allow: /');
+    expect(robotsText).toContain('Disallow: /crm');
+    expect(robotsText).toContain('Disallow: /api/');
+    expect(robotsText).not.toMatch(/^Disallow: \/$/m);
+    const urls=[...sitemapText.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
+    const expected=paths.filter(path=>sections[path.slice(1)]?.index!==false).map(path=>new URL(path,siteOrigin).href);
+    expect(urls.sort()).toEqual(expected.sort());
+    const page=await (await request.get('/uslugi/ftl')).text();
+    expect(page).toContain(`<link rel="canonical" href="${siteOrigin}/uslugi/ftl"`);
+    expect(page).toContain('content="index, follow"');
   } else {
     expect(await robots.text()).toContain('Disallow: /');
     expect(await result.text()).not.toContain('<loc>');

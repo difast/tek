@@ -1,4 +1,6 @@
 const env = process.env;
+const productionOrigin = 'https://fortreis.ru';
+const siteUrl = env.SITE_URL ? new URL(env.SITE_URL) : undefined;
 export const company = {
   name: 'Фортрейс',
   legalName: env.COMPANY_LEGAL_NAME?.trim() || 'ООО «ОДИН НА ОДИН»',
@@ -14,8 +16,9 @@ export const company = {
   region: 'Россия',
 };
 export const site = {
-  url: env.SITE_URL ? new URL(env.SITE_URL) : undefined,
-  indexable: env.SITE_INDEXABLE === 'true' && Boolean(env.SITE_URL && env.LEGAL_APPROVED === 'true' && env.LEADS_ENABLED === 'true' && env.SMTP_HOST && env.SMTP_FROM && env.LEADS_NOTIFY_TO),
+  url: siteUrl,
+  indexable: Boolean(siteUrl && env.SITE_INDEXING_DISABLED !== 'true'
+    && (siteUrl.origin === productionOrigin || env.SITE_INDEXABLE === 'true')),
   legalApproved: env.LEGAL_APPROVED === 'true',
 };
 export const nav = [
