@@ -5,7 +5,10 @@ import { LeadForm } from '@/components/lead-form';
 import { industries, principles, publishedServices, vehicles, bodyTypes } from '@/lib/content';
 import { seo } from '@/lib/seo';
 
-export const metadata=seo('Автомобильные грузоперевозки по России','Фортрейс организует междугородние автомобильные грузоперевозки для бизнеса по России. Подбор транспорта от 1,5 до 20 тонн. Индивидуальный расчёт стоимости.','/');
+export const metadata={
+  ...seo('Автомобильные грузоперевозки по России','Фортрейс организует междугородние автомобильные грузоперевозки для бизнеса по России. Подбор транспорта от 1,5 до 20 тонн. Индивидуальный расчёт стоимости.','/'),
+  verification:{yandex:'f64028c51cd36049'},
+};
 
 const { props: heroDesktop }=getImageProps({src:'/media/hero.webp',alt:'',fill:true,sizes:'100vw',fetchPriority:'high',loading:'eager'});
 const { props: heroMobile }=getImageProps({src:'/media/hero-mobile.webp',alt:'',fill:true,sizes:'100vw'});
