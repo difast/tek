@@ -87,6 +87,30 @@ test('responsive navigation, screenshots and accessibility',async({page})=>{
   await expect(page.getByRole('heading',{name:'Заявка перевозчика'})).toBeVisible();
 });
 
+test('route maps show the regional inset and fit mobile screens',async({page,request})=>{
+  for(const asset of ['/brand/russia.svg','/brand/ukraine-regions.svg']){
+    const response=await request.get(asset);
+    expect(response.ok()).toBe(true);
+    const svg=await response.text();
+    for(const code of ['UA-14','UA-09','UA-23','UA-65']) expect(svg).toContain(`data-region="${code}"`);
+  }
+  for(const path of ['/','/geografiya']){
+    for(const width of [320,390,600,768,1280]){
+      await page.setViewportSize({width,height:844});
+      await page.goto(path);
+      const map=page.getByRole('figure',{name:'Карта направлений перевозок'});
+      await map.scrollIntoViewIfNeeded();
+      await expect(map.getByText('Херсонская область',{exact:true})).toBeVisible();
+      await expect(map.getByText(/международно признаны частью Украины/)).toBeVisible();
+      expect(await map.evaluate(figure=>{
+        const map=figure.querySelector('.map')!;
+        return map.scrollWidth<=map.clientWidth && figure.scrollWidth<=figure.clientWidth;
+      }),`${path}, ${width}px`).toBe(true);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth),`${path}, ${width}px`).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 function payload(){
   return {kind:'quote',format:'compact',origin:'Москва',destination:'Казань',phone:'+7 999 123-45-67',
     source:'/',website:'',consent:'yes',submissionId:randomUUID()};
