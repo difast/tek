@@ -1,3 +1,4 @@
+import { metrikaId } from '@/lib/analytics-config';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireCrm } from '@/lib/crm';
@@ -231,7 +232,7 @@ async function Resources({actor}:{actor:Principal}) {
 function Integrations() {
   return <><PageTitle title="Интеграции"/><ul className="tms-list tms-panel">
     <li><span>Почтовые уведомления о заявках</span><span>{process.env.SMTP_HOST&&process.env.SMTP_FROM&&process.env.LEADS_NOTIFY_TO?'SMTP настроен':'SMTP не настроен'}</span></li>
-    <li><span>Яндекс Метрика сайта</span><span>{process.env.NEXT_PUBLIC_METRIKA_ID?'Счётчик настроен':'Счётчик не настроен'}</span></li>
+    <li><span>Яндекс Метрика сайта</span><span>{metrikaId?'Счётчик настроен':'Счётчик не настроен'}</span></li>
     <li><span>АТИ.СУ, маршрутизация и GPS</span><span>Ручной ввод</span></li>
     <li><span>ЭДО, ГИС ЭПД и Telegram</span><span>Подключение не настроено</span></li>
     <li><span>Яндекс Директ, Авито и телефония</span><span>Ручной ввод показателей</span></li>

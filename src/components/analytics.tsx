@@ -3,21 +3,19 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { analyticsConsentKey as key, analyticsEnabled as enabled, callTrackingUrl, metrikaId } from '@/lib/analytics-config';
 
-const key = 'fortrace-analytics-consent-v2';
 const noticeKey = 'fortrace-cookie-notice';
 const campaignKey = 'fortrace-campaign';
 const sourceKeys = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','yclid'];
-const counter = process.env.NEXT_PUBLIC_METRIKA_ID;
-const callTracking = process.env.NEXT_PUBLIC_CALLTRACKING_SCRIPT_URL;
-const enabled = Boolean((counter && /^\d+$/.test(counter)) || callTracking?.startsWith('https://'));
-let initialized = false;
-let lastPage: string | undefined;
+let callTrackingStarted = false;
 
 declare global {
   interface Window {
     ym?: (id:number, command:string, ...params:unknown[]) => void;
     dataLayer?: Record<string,unknown>[];
+    fortraceStartMetrika?: () => void;
+    fortraceMetrikaPage?: string;
   }
 }
 
@@ -32,7 +30,7 @@ export function attribution() {
 export function track(event:string, params:Record<string,string> = {}) {
   if(!analyticsAllowed()) return;
   window.dataLayer?.push({event,...params});
-  if(counter && /^\d+$/.test(counter)) window.ym?.(Number(counter),'reachGoal',event,params);
+  if(metrikaId) window.ym?.(metrikaId,'reachGoal',event,params);
 }
 function activate() {
   const params = new URLSearchParams(location.search);
@@ -42,28 +40,19 @@ function activate() {
   }));
   try { if(Object.keys(campaign).length) sessionStorage.setItem(campaignKey,JSON.stringify(campaign)); }
   catch { /* Analytics can run without storing attribution. */ }
-  const page = location.pathname;
-  if(initialized) {
-    if(counter && page!==lastPage) window.ym?.(Number(counter),'hit',location.href,{title:document.title});
-    lastPage=page;
-    return;
-  }
-  lastPage=page;
-  initialized = true;
   window.dataLayer ??= [];
-  if(counter && /^\d+$/.test(counter)) {
-    const queue:Parameters<NonNullable<Window['ym']>>[] = [];
-    window.ym ??= Object.assign((...args:Parameters<NonNullable<Window['ym']>>) => queue.push(args), {a:queue,l:Date.now()});
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://mc.yandex.ru/metrika/tag.js';
-    document.head.append(script);
-    window.ym(Number(counter),'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:false});
+  if(metrikaId) {
+    window.fortraceStartMetrika?.();
+    if(window.fortraceMetrikaPage!==undefined && window.fortraceMetrikaPage!==location.pathname) {
+      window.fortraceMetrikaPage=location.pathname;
+      window.ym?.(metrikaId,'hit',location.href,{title:document.title});
+    }
   }
-  if(callTracking?.startsWith('https://')) {
+  if(!callTrackingStarted && callTrackingUrl?.startsWith('https://')) {
+    callTrackingStarted = true;
     const script = document.createElement('script');
     script.async = true;
-    script.src = callTracking;
+    script.src = callTrackingUrl;
     document.head.append(script);
   }
 }
@@ -93,7 +82,7 @@ export function Analytics() {
     if(value==='yes') activate();
     if(value==='no') {
       try { sessionStorage.removeItem(campaignKey); }
-      finally { if(initialized) location.reload(); }
+      finally { if(window.fortraceMetrikaPage!==undefined || callTrackingStarted) location.reload(); }
     }
   }
   return <>

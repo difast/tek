@@ -64,12 +64,12 @@ export function LeadDate({id,name}:{id:string;name:string}) {
 
   return <>
     <div className="lead-date">
-      <input ref={manual} id={id} type="text" inputMode="numeric" autoComplete="off" placeholder="ДД.ММ.ГГГГ"
+      <input ref={manual} className="ym-disable-keys" id={id} type="text" inputMode="numeric" autoComplete="off" placeholder="ДД.ММ.ГГГГ"
         aria-describedby={hasError?`${id}-error`:undefined} aria-invalid={hasError || undefined}
         value={value} onChange={change} onBlur={()=>setShowError(true)} onInvalid={()=>setShowError(true)}/>
       <button className="lead-date-button" type="button" onClick={openPicker} aria-label="Открыть календарь"
         aria-controls={`${id}-picker`}><span className="lead-calendar-icon" aria-hidden/></button>
-      <input ref={native} type="date" id={`${id}-picker`} className={fallback?'lead-date-fallback':'lead-date-native'}
+      <input ref={native} type="date" id={`${id}-picker`} className={`ym-disable-keys ${fallback?'lead-date-fallback':'lead-date-native'}`}
         aria-label="Выбрать дату погрузки" tabIndex={fallback?0:-1} value={iso}
         onChange={event=>update(event.currentTarget.value.split('-').reverse().join('.'))}/>
       <input type="hidden" name={name} value={iso}/>

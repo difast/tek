@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { company, site } from '@/lib/config';
+import { callTrackingUrl, metrikaId } from '@/lib/analytics-config';
 
 export function LegalPage({section}:{section:string}) {
   const email=<a href={`mailto:${company.email}`}>{company.email}</a>;
-  const counter=process.env.NEXT_PUBLIC_METRIKA_ID;
-  const metrika=Boolean(counter && /^\d+$/.test(counter));
-  const callTracking=Boolean(process.env.NEXT_PUBLIC_CALLTRACKING_SCRIPT_URL?.startsWith('https://'));
+  const metrika=Boolean(metrikaId);
+  const callTracking=Boolean(callTrackingUrl?.startsWith('https://'));
   const analytics=metrika || callTracking;
   const content:Record<string,[string,React.ReactNode][]>={
     privacy:[
@@ -26,7 +26,7 @@ export function LegalPage({section}:{section:string}) {
     cookies:[
       ['Что хранит сайт',<>Сайт использует хранилище браузера для запоминания выбора посетителя. Постоянное хранилище сохраняет настройку до её изменения или очистки данных сайта в браузере. {analytics && 'Если вы разрешите аналитику, источники перехода и рекламные метки хранятся в сеансовом хранилище браузера. При отправке формы эти метки могут быть сохранены вместе с заявкой для оценки источника обращений.'}</>],
       ['Необязательная аналитика',analytics
-        ? <>Дополнительные скрипты загружаются после выбора «Разрешить». {metrika && <>Яндекс Метрика может использовать cookie и технические идентификаторы для учёта посещений и переходов. Сведения о данных и сроках хранения опубликованы в <a href="https://yandex.ru/legal/confidential/">политике Яндекса</a>. </>}{callTracking && 'Подключённый модуль коллтрекинга использует данные посещения для оценки источника звонка. '}Аналитика выполняется отдельно от обработки заявки.</>
+        ? <>Дополнительные скрипты загружаются после выбора «Разрешить». {metrika && <>Яндекс Метрика может использовать cookie и технические идентификаторы для учёта посещений и переходов. При разрешённой аналитике Вебвизор записывает действия на сайте для оценки удобства интерфейса. Поля заявок скрыты от записи. Сведения о данных и сроках хранения опубликованы в <a href="https://yandex.ru/legal/confidential/">политике Яндекса</a>. </>}{callTracking && 'Подключённый модуль коллтрекинга использует данные посещения для оценки источника звонка. '}Аналитика выполняется отдельно от обработки заявки.</>
         : <>Аналитические счётчики и коллтрекинг в текущей конфигурации сайта не подключены.</>],
       ['Как изменить выбор',<>Откройте настройки cookie в нижней части сайта. Вы также можете удалить данные сайта через настройки браузера. Отказ от необязательной аналитики не ограничивает доступ к разделам сайта и формам.</>],
       ['Контакты',<>Вопросы об использовании cookie можно направить на {email}. Порядок реализации прав описан в <Link href="/privacy" target="_blank" rel="noopener noreferrer">политике обработки персональных данных</Link>.</>],

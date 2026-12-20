@@ -15,11 +15,11 @@ const autoComplete:Record<string,string>={phone:'tel',email:'email',company:'org
 function LeadField({field,id}:{field:Field;id:string}) {
   return <div className={field.wide?'field wide':'field'}>
     <label htmlFor={id}>{field.title}{field.required && <span className="required-mark"> *</span>}</label>
-    {field.type==='select' ? <select id={id} name={field.name} defaultValue=""><option value="">Выберите тип</option>
+    {field.type==='select' ? <select className="ym-disable-keys" id={id} name={field.name} defaultValue=""><option value="">Выберите тип</option>
       {transportOptions.map(option=><option key={option}>{option}</option>)}
-    </select> : field.type==='textarea' ? <textarea id={id} name={field.name} rows={3} maxLength={1000}/> :
+    </select> : field.type==='textarea' ? <textarea className="ym-disable-keys" id={id} name={field.name} rows={3} maxLength={1000}/> :
       field.type==='date' ? <LeadDate id={id} name={field.name}/> :
-      <input id={id} name={field.name} type={field.type||'text'} required={field.required}
+      <input className="ym-disable-keys" id={id} name={field.name} type={field.type||'text'} required={field.required}
         autoComplete={autoComplete[field.name]} inputMode={field.name==='inn'?'numeric':undefined}
         min={field.type==='number'?(field.name==='fleet'?1:0.01):undefined}
         step={field.type==='number'?(field.name==='fleet'?1:'any'):undefined}
@@ -66,7 +66,7 @@ export function LeadForm({id='quote-form',kind='quote',format='full',source,titl
   const submitButton=<button className="button lead-submit" type="submit" disabled={pending}>
     {pending?'Отправляем…':buttons[kind]} <span className="arrow" aria-hidden/>
   </button>;
-  return <form id={id} className={`lead-form ${format==='compact'?'compact-form':'full-form'}`} onSubmit={submit}
+  return <form id={id} className={`lead-form ym-hide-content ${format==='compact'?'compact-form':'full-form'}`} onSubmit={submit}
     onChange={() => { if(!started.current) {started.current=true;track('form_start',{kind,source});} }}>
     {title && <h2>{title}</h2>}
     {format==='compact' ?

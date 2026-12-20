@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import axe from 'axe-core';
 import pg from 'pg';
 import { industries, publishedServices } from '../src/lib/content';
+import { analyticsConsentKey, analyticsEnabled, metrikaId } from '../src/lib/analytics-config';
 import { articles, sections } from '../src/lib/sections';
 
 const paths=['/','/uslugi','/otrasli',...Object.keys(sections).map(s=>'/'+s),
@@ -187,9 +188,9 @@ test('commercial, carrier and full quote accept distinct validated payloads',asy
 });
 
 test('analytics requires permission and captures an attributed conversion',async({page})=>{
-  test.skip(process.env.FORTRACE_TEST_ANALYTICS!=='true','Requires a build with a fixture counter');
+  test.skip(!metrikaId,'Requires an enabled test counter');
   let loaded=0;
-  await page.route('https://mc.yandex.ru/metrika/tag.js',async route=>{
+  await page.route(`https://mc.yandex.ru/metrika/tag.js?id=${metrikaId}`,async route=>{
     loaded+=1;
     await route.fulfill({contentType:'application/javascript',body:'/* isolated analytics service fixture */'});
   });
@@ -222,6 +223,49 @@ test('analytics requires permission and captures an attributed conversion',async
   await form.getByRole('button',{name:'Отправить запрос'}).click();
   expect((await data).postDataJSON().attribution).toMatchObject({utm_source:'qa',utm_campaign:'corporate'});
   expect(await event).toEqual(['form_start','quote_submit','form_success']);
+  await expect(page).toHaveURL(/\/spasibo$/);
+  await expect.poll(()=>loaded).toBe(2);
+  await page.locator('.desktop-menu').getByRole('link',{name:'Услуги',exact:true}).click();
+  await expect(page).toHaveURL(/\/uslugi$/);
+  await expect.poll(()=>page.evaluate(()=>window.fortraceMetrikaPage)).toBe('/uslugi');
+  const tracked=await page.evaluate(()=>{
+    const queue=window.ym as (typeof window.ym & {a?:IArguments[]});
+    return queue?.a?.map(args=>args[1]);
+  });
+  expect(tracked?.filter(command=>command==='init')).toHaveLength(1);
+  expect(tracked?.filter(command=>command==='hit')).toHaveLength(1);
+  expect(loaded).toBe(2);
+});
+
+test('Metrika starts before hydration on public pages with prior consent',async({page,request})=>{
+  test.skip(!metrikaId,'Requires an enabled test counter');
+  for(const path of ['/','/geografiya','/cookies','/never-a-real-page']){
+    const html=await (await request.get(path)).text();
+    const body=html.indexOf('<body>');
+    const counter=html.indexOf('id="fortrace-metrika"');
+    expect(body).toBeGreaterThanOrEqual(0);
+    expect(counter-body).toBeGreaterThan(0);
+    expect(counter-body).toBeLessThan(60);
+    expect(html).not.toContain('mc.yandex.ru/watch/');
+  }
+  await page.addInitScript(key=>localStorage.setItem(key,'yes'),analyticsConsentKey);
+  await page.route('**/_next/static/**/*.js',route=>route.abort());
+  let loaded=0;
+  await page.route(`https://mc.yandex.ru/metrika/tag.js?id=${metrikaId}`,async route=>{
+    loaded++;
+    await route.fulfill({contentType:'application/javascript',body:'/* isolated analytics service fixture */'});
+  });
+  await page.goto('/crm/login');
+  expect(loaded).toBe(0);
+  await page.goto('/geografiya');
+  await expect.poll(()=>loaded).toBe(1);
+  const commands=await page.evaluate(()=>{
+    const queue=window.ym as (typeof window.ym & {a?:IArguments[]});
+    return queue?.a?.map(args=>Array.from(args));
+  });
+  expect(commands).toEqual([[metrikaId,'init',expect.objectContaining({
+    ssr:true,webvisor:true,clickmap:true,ecommerce:'dataLayer',accurateTrackBounce:true,trackLinks:true,
+  })]]);
 });
 
 test('Moscow contacts, supplied favicons and legal documents are published',async({page,request})=>{
@@ -247,7 +291,6 @@ test('Moscow contacts, supplied favicons and legal documents are published',asyn
 });
 
 test('cookie notice stays in the lower right and remembers dismissal',async({page})=>{
-  test.skip(process.env.FORTRACE_TEST_ANALYTICS==='true','This test covers the default build without a counter');
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
   const notice=page.getByRole('region',{name:'Настройки cookie'});
@@ -255,7 +298,7 @@ test('cookie notice stays in the lower right and remembers dismissal',async({pag
   const box=await notice.boundingBox();
   expect(box!.x+box!.width).toBeGreaterThan(350);
   expect(box!.y+box!.height).toBeGreaterThan(800);
-  await notice.getByRole('button',{name:'Понятно'}).click();
+  await notice.getByRole('button',{name:analyticsEnabled?'Отклонить':'Понятно'}).click();
   await expect(notice).toHaveCount(0);
   await page.reload();
   await expect(notice).toHaveCount(0);

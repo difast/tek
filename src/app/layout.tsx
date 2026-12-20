@@ -5,6 +5,7 @@ import './styles.css';
 import { company, site } from '@/lib/config';
 import { Header, Footer, JsonLd } from '@/components/site';
 import { Analytics } from '@/components/analytics';
+import { MetrikaBootstrap } from '@/components/metrika-bootstrap';
 
 export const metadata:Metadata = {
   metadataBase:site.url,
@@ -13,6 +14,7 @@ export const metadata:Metadata = {
 };
 export default function RootLayout({children}:{children:React.ReactNode}) {
   return <html lang="ru"><body>
+    <MetrikaBootstrap/>
     <a href="#content" className="skip-link">К содержимому</a>
     <Header/>
     <main id="content">{children}</main>
