@@ -86,22 +86,10 @@ export function Geography({expanded=false}:{expanded?:boolean}) {
     {!expanded && <SectionHead title="География перевозок"><TextLink href="/geografiya">О географии</TextLink></SectionHead>}
     <p className="section-intro">Организуем автомобильные грузоперевозки между регионами России. Подачу транспорта и сроки доставки уточняем по маршруту и условиям на площадках.</p>
     <figure className="route-map" aria-label="Карта направлений перевозок">
-      <div className="map"><Image src="/brand/russia.svg" width={1090} height={510} alt="Схема транспортных направлений по России и выделенных регионов"/></div>
+      <div className="map"><Image src="/brand/russia.svg" width={1090} height={510} alt="Схема основных транспортных направлений"/></div>
       <figcaption>
         <div className="map-caption"><span><i aria-hidden/> Основные транспортные направления</span><span>Города на схеме обозначают транспортные узлы.</span></div>
         <p className="map-mobile-nodes">Санкт-Петербург, Москва, Ростов-на-Дону, Казань, Екатеринбург, Новосибирск, Красноярск, Иркутск, Хабаровск, Владивосток.</p>
-        <div className="map-detail">
-          <Image src="/brand/ukraine-regions.svg" width={380} height={375} alt="Границы четырёх областей на увеличенном фрагменте. Буквы соответствуют списку."/>
-          <div>
-            <strong>Юго-западный фрагмент карты</strong>
-            <dl className="map-key">
-              <div><dt>А</dt><dd>Донецкая область (ДНР)</dd></div>
-              <div><dt>Б</dt><dd>Луганская область (ЛНР)</dd></div>
-              <div><dt>В</dt><dd>Запорожская область</dd></div>
-              <div><dt>Г</dt><dd>Херсонская область</dd></div>
-            </dl>
-          </div>
-        </div>
         <p className="map-disclaimer">Карта носит справочный характер и не является публичной офертой. Территорию обслуживания и возможность перевозки по конкретному маршруту уточняйте у наших логистов. Сроки, стоимость и условия перевозки согласовываются индивидуально.</p>
       </figcaption>
     </figure>
