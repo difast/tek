@@ -101,7 +101,7 @@ test('route maps show the regional inset and fit mobile screens',async({page,req
       const map=page.getByRole('figure',{name:'Карта направлений перевозок'});
       await map.scrollIntoViewIfNeeded();
       await expect(map.getByText('Херсонская область',{exact:true})).toBeVisible();
-      await expect(map.getByText(/международно признаны частью Украины/)).toBeVisible();
+      await expect(map.getByText(/не является публичной офертой/)).toContainText('уточняйте у наших логистов');
       expect(await map.evaluate(figure=>{
         const map=figure.querySelector('.map')!;
         return map.scrollWidth<=map.clientWidth && figure.scrollWidth<=figure.clientWidth;

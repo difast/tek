@@ -86,12 +86,12 @@ export function Geography({expanded=false}:{expanded?:boolean}) {
     {!expanded && <SectionHead title="География перевозок"><TextLink href="/geografiya">О географии</TextLink></SectionHead>}
     <p className="section-intro">Организуем автомобильные грузоперевозки между регионами России. Подачу транспорта и сроки доставки уточняем по маршруту и условиям на площадках.</p>
     <figure className="route-map" aria-label="Карта направлений перевозок">
-      <div className="map"><Image src="/brand/russia.svg" width={1090} height={510} alt="Схема транспортных направлений по России с выделенными территориями Украины"/></div>
+      <div className="map"><Image src="/brand/russia.svg" width={1090} height={510} alt="Схема транспортных направлений по России и выделенных регионов"/></div>
       <figcaption>
         <div className="map-caption"><span><i aria-hidden/> Основные транспортные направления</span><span>Города на схеме обозначают транспортные узлы.</span></div>
         <p className="map-mobile-nodes">Санкт-Петербург, Москва, Ростов-на-Дону, Казань, Екатеринбург, Новосибирск, Красноярск, Иркутск, Хабаровск, Владивосток.</p>
         <div className="map-detail">
-          <Image src="/brand/ukraine-regions.svg" width={380} height={375} alt="Четыре области Украины на увеличенном фрагменте. Буквы соответствуют списку."/>
+          <Image src="/brand/ukraine-regions.svg" width={380} height={375} alt="Границы четырёх областей на увеличенном фрагменте. Буквы соответствуют списку."/>
           <div>
             <strong>Юго-западный фрагмент карты</strong>
             <dl className="map-key">
@@ -100,9 +100,9 @@ export function Geography({expanded=false}:{expanded?:boolean}) {
               <div><dt>В</dt><dd>Запорожская область</dd></div>
               <div><dt>Г</dt><dd>Херсонская область</dd></div>
             </dl>
-            <p className="map-status"><span className="map-hatch" aria-hidden/> Штриховкой отмечены области, которые Россия объявила своими субъектами в 2022 году, а также Крым и Севастополь. Эти территории международно признаны частью Украины.</p>
           </div>
         </div>
+        <p className="map-disclaimer">Карта носит справочный характер и не является публичной офертой. Территорию обслуживания и возможность перевозки по конкретному маршруту уточняйте у наших логистов. Сроки, стоимость и условия перевозки согласовываются индивидуально.</p>
       </figcaption>
     </figure>
     {expanded && <div className="geo-notes"><article><h3>Запад и Юг</h3><p>Москва, Санкт-Петербург, Ростов-на-Дону и связи с Поволжьем.</p></article><article><h3>Поволжье, Урал и Сибирь</h3><p>Казань, Екатеринбург, Новосибирск, Красноярск и Иркутск.</p></article><article><h3>Дальний Восток</h3><p>Направления на Хабаровск и Владивосток с уточнением доступности транспорта.</p></article></div>}

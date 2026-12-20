@@ -134,8 +134,7 @@ img{display:block;max-width:100%}
 .map-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;margin-block:12px}
 .map-key div{display:flex;align-items:baseline;gap:7px}
 .map-key dt{font-weight:700;color:var(--white)}
-.map-status{line-height:1.5}
-.map-hatch{display:inline-block;width:17px;height:10px;margin-right:4px;border:1px solid #a1b9cc;background:repeating-linear-gradient(45deg,#354e66 0 3px,#a1b9cc 3px 5px)}
+.map-disclaimer{margin-top:14px;color:var(--soft);font-size:13px;line-height:1.5}
 @container (max-width: 602px){
   .map-mobile-nodes{display:block}
 }
