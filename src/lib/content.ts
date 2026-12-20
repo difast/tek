@@ -54,9 +54,16 @@ export const services: Service[] = [
   {slug:'refrizheratornye-perevozki',title:'Рефрижераторные перевозки',short:'Подбор кузова под заявленный температурный режим груза.',photo:'reefer',layout:'cover',intro:'Уточняем температурный диапазон, требования к подготовке кузова и контролю условий в пути. Возможность рейса подтверждается для конкретной партии и маршрута.',audience:'Производителям и дистрибьюторам продуктов питания и другим компаниям с грузами, требующими заданного температурного режима.',specifics:['Запрашиваем разрешённый диапазон и температуру груза при погрузке.','Согласуем предварительную подготовку кузова и порядок контроля температуры.','Уточняем окна приёмки и требования к документам на груз.'],transport:'Рефрижератор с подходящим температурным режимом. Изотермический кузов рассматриваем для партий, которым достаточно пассивной изоляции.',pricing:'Диапазон температур, длительность рейса, наружные условия, тип кузова и требования к регистрации показаний.',faq:[['Можно ли указать допустимые отклонения?','Да. Передайте целевой режим и допуски, чтобы проверить возможность их соблюдения.'],['Можно ли получить историю температуры?','Укажите требование в заявке. Подберём машину с подходящим способом регистрации при наличии.']]},
 ];
 
+const previousDefaultServices = new Set([
+  'mezhdugorodnie-perevozki','ftl','korporativnye-perevozki','srochnye-perevozki','promyshlennye-gruzy',
+]);
+
 export const publishedServices = (configured = process.env.FORTRACE_PUBLISHED_SERVICES) => {
-  const allowed = configured?.split(',').map(value => value.trim()) ?? ['mezhdugorodnie-perevozki','ftl','korporativnye-perevozki','srochnye-perevozki','promyshlennye-gruzy'];
-  return services.filter(service => allowed.includes(service.slug));
+  if(configured===undefined) return services;
+  const allowed = new Set(configured.split(',').map(value=>value.trim()).filter(Boolean));
+  // Timeweb can still have the first release's default list saved as an environment variable.
+  if(allowed.size===previousDefaultServices.size && [...previousDefaultServices].every(slug=>allowed.has(slug))) return services;
+  return services.filter(service=>allowed.has(service.slug));
 };
 
 export type Industry = {slug:string; title:string; photo:Photo; intro:string; tasks:[string,string][]; preparation:string; service:string};

@@ -29,7 +29,7 @@
 | Правовое состояние | `LEGAL_APPROVED`, `CONSENT_VERSION` |
 | Реквизиты | `COMPANY_LEGAL_NAME`, `COMPANY_INN`, `COMPANY_OGRN`, `COMPANY_KPP`, `COMPANY_OKPO`, `COMPANY_LEGAL_ADDRESS`, `COMPANY_FORWARDER_REGISTRY` |
 | Контакты | `COMPANY_OFFICE_ADDRESS`, `COMPANY_PHONE`, `COMPANY_EMAIL` |
-| Услуги | `FORTRACE_PUBLISHED_SERVICES`: подтверждённые slug через запятую |
+| Услуги | `FORTRACE_PUBLISHED_SERVICES` — подтверждённые slug через запятую. Без переменной или со стандартным списком из прежней сборки публикуются все восемь услуг |
 | Заявки | `LEADS_ENABLED`, `LEADS_ALLOWED_ORIGINS` (список origins через запятую), `LEADS_RATE_SECRET`, `LEADS_DB_PATH`, `LEADS_CLIENT_IP_HEADER` |
 | Почта | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `LEADS_NOTIFY_TO` |
 | Тестовый SMTP | `SMTP_ALLOW_PLAINTEXT`; оставляйте `false` в рабочей среде |

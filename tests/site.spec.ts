@@ -43,7 +43,26 @@ test('all pre-rendered pages return one H1 and unique metadata',async({request})
     expect(await result.text()).not.toContain('<loc>');
   }
   expect((await request.get('/never-a-real-page')).status()).toBe(404);
-  expect((await request.get('/uslugi/refrizheratornye-perevozki')).status()).toBe(process.env.FORTRACE_TEST_ALL_SERVICES==='true'?200:404);
+  expect((await request.get('/uslugi/nesushchestvuyushchaya-usluga')).status()).toBe(404);
+});
+
+test('previous standard catalog grows to eight services without overriding other selections',()=>{
+  const legacy='mezhdugorodnie-perevozki,ftl,korporativnye-perevozki,srochnye-perevozki,promyshlennye-gruzy';
+  expect(publishedServices(legacy).map(item=>item.slug)).toEqual([
+    ...legacy.split(','),'stroitelnye-materialy','oborudovanie','refrizheratornye-perevozki',
+  ]);
+  expect(publishedServices('ftl').map(item=>item.slug)).toEqual(['ftl']);
+  expect(publishedServices('')).toEqual([]);
+});
+
+test('custom 404 keeps the status and offers navigation on a narrow screen',async({page})=>{
+  await page.setViewportSize({width:320,height:844});
+  const response=await page.goto('/404');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading',{level:1,name:'Страница не найдена'})).toBeVisible();
+  await expect(page.locator('main').getByRole('link',{name:'На главную'})).toHaveAttribute('href','/');
+  await expect(page.locator('main').getByRole('link',{name:'Наши услуги'})).toHaveAttribute('href','/uslugi');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('responsive navigation, screenshots and accessibility',async({page})=>{
